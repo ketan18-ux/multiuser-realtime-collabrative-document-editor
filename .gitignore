@@ -1,0 +1,12 @@
+node_modules/
+dist/
+client/dist/
+client/dev-dist/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env
+coverage/
+.DS_Store
+Thumbs.db

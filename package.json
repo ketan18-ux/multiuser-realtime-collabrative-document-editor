@@ -1,0 +1,48 @@
+{
+  "name": "collaborative-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Collaborative Multi-User Real-Time Document Editor - Phase 1 (frontend + authentication + documents)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "setup": "node scripts/setup-env.js",
+    "dev": "node scripts/dev.js",
+    "dev:server": "npm run dev --workspace server",
+    "dev:client": "npm run dev --workspace client",
+    "build": "npm run build --workspace client",
+    "start": "npm run start --workspace server",
+    "db:migrate": "npm run db:migrate --workspace server",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:frontend": "vitest run --project frontend",
+    "test:backend": "vitest run --project backend",
+    "test:e3": "vitest run --project e3",
+    "test:e2": "vitest run --project e2",
+    "test:e1": "vitest run --project e1",
+    "test:e4": "vitest run --project e4",
+    "test:integration": "vitest run --project integration",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "@electric-sql/pglite-socket": "^0.2.19",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.12",
+    "fake-indexeddb": "^6.2.8",
+    "jsdom": "^29.1.1",
+    "prettier": "^3.10.1",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.0"
+  }
+}

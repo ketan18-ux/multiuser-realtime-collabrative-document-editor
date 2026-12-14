@@ -1,0 +1,136 @@
+import { Link } from 'react-router';
+import { APP_NAME, APP_TAGLINE } from '@collab-editor/shared/constants';
+import { Logo } from '../../components/common/Logo.jsx';
+import { Button } from '../../components/common/Button.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+
+const FEATURES = [
+  {
+    title: 'Real-time workspace foundation',
+    description:
+      'Clean document management with CodeMirror 6 editing, instant word and character metrics, and role-based access control.',
+  },
+  {
+    title: 'Offline editing',
+    description:
+      'Documents are cached locally in IndexedDB so your workspace stays responsive and ready for full offline queuing in upcoming phases.',
+  },
+  {
+    title: 'Adaptive synchronization',
+    description:
+      'Architected from day one for network-aware adaptive sync, delta conflict resolution, and WebSocket collaboration.',
+  },
+];
+
+export function LandingPage() {
+  const { isAuthenticated } = useAuth();
+
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <header className="border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <Link to="/" className="focus:outline-none">
+            <Logo />
+          </Link>
+          <nav aria-label="Landing navigation" className="flex items-center gap-3">
+            {isAuthenticated ? (
+              <Link to="/dashboard">
+                <Button>Go to Dashboard</Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/login">
+                  <Button variant="ghost">Login</Button>
+                </Link>
+                <Link to="/register">
+                  <Button>Register</Button>
+                </Link>
+              </>
+            )}
+          </nav>
+        </div>
+      </header>
+
+      <main className="flex-1">
+        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
+          <div className="mx-auto max-w-3xl text-center">
+            <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/60 dark:text-blue-300">
+              Phase 1 · Collaborative Document Workspace
+            </span>
+            <h1 className="mt-6 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl dark:text-white">
+              Collaborative document editing built for speed and reliability
+            </h1>
+            <p className="mt-5 text-lg leading-relaxed text-slate-600 dark:text-slate-300">
+              {APP_TAGLINE}. Create, organize, and edit team documents in a distraction-free
+              editor backed by SQLite, PostgreSQL, and browser-side IndexedDB caching.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              {isAuthenticated ? (
+                <Link to="/dashboard">
+                  <Button size="lg">Open Dashboard</Button>
+                </Link>
+              ) : (
+                <>
+                  <Link to="/register">
+                    <Button size="lg">Create free account</Button>
+                  </Link>
+                  <Link to="/login">
+                    <Button variant="secondary" size="lg">
+                      Sign in
+                    </Button>
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="features-heading"
+          className="border-t border-slate-200 bg-white py-16 dark:border-slate-800 dark:bg-slate-900/50"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="max-w-2xl">
+              <h2
+                id="features-heading"
+                className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white"
+              >
+                Designed for modern collaborative teams
+              </h2>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                Everything needed to draft, store, and prepare documents for real-time multi-user
+                synchronization.
+              </p>
+            </div>
+
+            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {FEATURES.map((feature) => (
+                <div
+                  key={feature.title}
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-6 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    {feature.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                    {feature.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-slate-200 bg-white py-8 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-slate-500 sm:flex-row sm:px-6 dark:text-slate-400">
+          <div className="flex items-center gap-2">
+            <Logo size="sm" />
+            <span>· Collaborative Multi-User Document Editor</span>
+          </div>
+          <p>© {new Date().getFullYear()} {APP_NAME}. All rights reserved.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

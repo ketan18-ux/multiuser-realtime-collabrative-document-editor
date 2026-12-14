@@ -1,0 +1,876 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { canEditDocument, DOCUMENT_TITLE_MAX_LENGTH } from '@collab-editor/shared/constants';
+import { validateDocumentTitle } from '@collab-editor/shared/validation';
+import { CodeEditor } from '../../editor/CodeEditor.jsx';
+import { Button } from '../../components/common/Button.jsx';
+import { Spinner } from '../../components/common/Spinner.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { usePreferences } from '../../context/PreferencesContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
+import { documentService } from '../../services/documentService.js';
+import { cacheDocument } from '../../storage/indexedDB.js';
+import { countWordsAndChars, formatFullDateTime } from '../../utils/formatters.js';
+import { useNetworkStatus } from '../../hooks/useNetworkStatus.js';
+import { useCollaborationSession } from '../../hooks/useCollaborationSession.js';
+
+const SAVE_STATUS_STYLES = {
+  saved:
+    'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/60',
+  saved_offline:
+    'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60',
+  saving:
+    'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-900/60',
+  unsaved:
+    'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/60',
+  error:
+    'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/60',
+};
+
+const SAVE_STATUS_LABELS = {
+  saved: 'Saved',
+  saved_offline: 'Saved locally (offline)',
+  saving: 'Saving…',
+  unsaved: 'Unsaved',
+  error: 'Save failed',
+};
+
+export function EditorPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { user } = useAuth();
+  const { preferences, resolvedTheme } = usePreferences();
+
+  const editorRef = useRef(null);
+  const autosaveTimerRef = useRef(null);
+  const latestStateRef = useRef({ title: '', content: '' });
+  const lastSavedRef = useRef({ title: '', content: '' });
+  const lastRemoteUpdatedAtRef = useRef(null);
+
+  const [documentMeta, setDocumentMeta] = useState(null);
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [saveStatus, setSaveStatus] = useState('saved');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [titleError, setTitleError] = useState('');
+  const [showShareForm, setShowShareForm] = useState(false);
+  const [shareEmail, setShareEmail] = useState('');
+  const [sharePermission, setSharePermission] = useState('edit');
+  const [sharing, setSharing] = useState(false);
+
+  const canEdit = canEditDocument(documentMeta?.permission);
+  const stats = useMemo(() => countWordsAndChars(content), [content]);
+
+  const { networkState, e1Engine } = useNetworkStatus({ autoProbe: true });
+  const {
+    connectionStateLabel,
+    collaborators,
+    pendingCount,
+    lastSyncedAt,
+    offlineStatus,
+    initializeDocumentSession,
+    recordLocalEdit,
+    acknowledgeServerSync,
+    getLocalOperations,
+  } = useCollaborationSession({
+    docId: id,
+    userId: user?.id || 'default',
+    e1Engine,
+    autoConnect: true,
+    onRemoteText: (nextText) => {
+      // Update CodeMirror synchronously so it never lags behind the CRDT, then mirror into React state
+      editorRef.current?.applyRemoteText(nextText);
+      setContent(nextText);
+      latestStateRef.current = { ...latestStateRef.current, content: nextText };
+      lastSavedRef.current = { ...lastSavedRef.current, content: nextText };
+    },
+  });
+
+  useEffect(() => {
+    latestStateRef.current = { title, content };
+  }, [title, content]);
+
+  // Load document on mount / id change (with offline IndexedDB + E2 recovery fallback)
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    async function load() {
+      setLoading(true);
+      setLoadError('');
+      try {
+        const doc = await documentService.getById(id, { signal: controller.signal });
+        if (!active) return;
+        const resolvedText = await initializeDocumentSession(doc, { fromCache: false });
+        if (!active) return;
+
+        setDocumentMeta(doc);
+        setTitle(doc.title);
+        setContent(resolvedText);
+        latestStateRef.current = { title: doc.title, content: resolvedText };
+        lastSavedRef.current = { title: doc.title, content: doc.content ?? '' };
+        lastRemoteUpdatedAtRef.current = doc.updatedAt || null;
+        setSaveStatus(resolvedText === (doc.content ?? '') ? 'saved' : 'unsaved');
+      } catch (err) {
+        if (err?.name === 'AbortError' || !active) return;
+
+        // Offline fallback: restore previously opened document from IndexedDB + E2 operation log
+        if (err?.status === 0 || err?.code === 'NETWORK_ERROR') {
+          await e1Engine.handleBrowserOfflineEvent().catch(() => {});
+        }
+        const cachedDoc = await documentService.getCachedById(id);
+        if (cachedDoc && active) {
+          const resolvedText = await initializeDocumentSession(cachedDoc, { fromCache: true });
+          if (!active) return;
+          setDocumentMeta({
+            ...cachedDoc,
+            permission: cachedDoc.permission || 'owner',
+          });
+          setTitle(cachedDoc.title || 'Untitled document');
+          setContent(resolvedText);
+          latestStateRef.current = {
+            title: cachedDoc.title || 'Untitled document',
+            content: resolvedText,
+          };
+          // Mark server lastSavedRef as stale (null) so that once connectivity returns,
+          // persistDocument pushes the offline changes to the backend server.
+          lastSavedRef.current = {
+            title: '',
+            content: null,
+          };
+          setSaveStatus('saved_offline');
+        } else if (active) {
+          setLoadError(err?.message || 'Document could not be loaded.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    load();
+    return () => {
+      active = false;
+      controller.abort();
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+    };
+  }, [id, initializeDocumentSession]);
+
+  const persistDocument = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!canEdit) return;
+      const { title: currentTitle, content: currentContent } = latestStateRef.current;
+      const trimmedTitle = currentTitle.trim();
+      const validationError = validateDocumentTitle(trimmedTitle);
+      if (validationError) {
+        setTitleError(validationError);
+        setSaveStatus('error');
+        return;
+      }
+
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+
+      // Always persist locally in IndexedDB first so offline edits are never lost
+      const nowIso = new Date().toISOString();
+      await cacheDocument({
+        ...(documentMeta || {}),
+        id,
+        ownerId: documentMeta?.ownerId || user?.id || null,
+        permission: documentMeta?.permission || 'owner',
+        title: trimmedTitle,
+        content: currentContent,
+        preview: currentContent.slice(0, 240),
+        contentLength: currentContent.length,
+        updatedAt: nowIso,
+      }).catch(() => {});
+
+      const isCurrentlyOffline =
+        networkState.classification === 'offline' ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false);
+
+      if (isCurrentlyOffline) {
+        setDocumentMeta((prev) =>
+          prev ? { ...prev, title: trimmedTitle, content: currentContent, updatedAt: nowIso } : prev,
+        );
+        setSaveStatus('saved_offline');
+        if (!silent) toast.info('Saved locally in IndexedDB (offline).');
+        return;
+      }
+
+      if (
+        trimmedTitle === lastSavedRef.current.title &&
+        currentContent === lastSavedRef.current.content &&
+        pendingCount === 0
+      ) {
+        setSaveStatus('saved');
+        if (!silent) toast.success('Document saved.');
+        return;
+      }
+
+      setSaveStatus('saving');
+      setTitleError('');
+      try {
+        const localOps = getLocalOperations();
+        const updated = await documentService.save(id, {
+          title: trimmedTitle,
+          content: currentContent,
+          ...(localOps.length > 0 ? { ops: localOps } : {}),
+        });
+        const mergedText = await initializeDocumentSession(updated, { fromCache: false });
+        lastSavedRef.current = { title: updated.title, content: mergedText };
+        lastRemoteUpdatedAtRef.current = updated.updatedAt || null;
+        setDocumentMeta(updated);
+        if (updated.title !== currentTitle && autosaveTimerRef.current === null) {
+          setTitle(updated.title);
+        }
+        if (mergedText !== latestStateRef.current.content) {
+          editorRef.current?.applyRemoteText(mergedText);
+          setContent(mergedText);
+          latestStateRef.current = { ...latestStateRef.current, content: mergedText };
+        }
+        await acknowledgeServerSync({ serverVV: updated.versionVector || null });
+        if (autosaveTimerRef.current === null) {
+          setSaveStatus('saved');
+        }
+        if (!silent) toast.success('Document saved.');
+      } catch (err) {
+        if (err?.status === 0 || err?.code === 'NETWORK_ERROR') {
+          setSaveStatus('saved_offline');
+          if (!silent) toast.info('Saved locally in IndexedDB (offline).');
+        } else {
+          setSaveStatus('error');
+          if (!silent) toast.error(err?.message || 'Failed to save document.');
+        }
+      }
+    },
+    [
+      id,
+      canEdit,
+      documentMeta,
+      user?.id,
+      networkState.classification,
+      pendingCount,
+      acknowledgeServerSync,
+      getLocalOperations,
+      initializeDocumentSession,
+      toast,
+    ],
+  );
+
+  // When WebSocket ACK confirms all content ops are persisted on the server (and title hasn't changed),
+  // mark the document as saved immediately without waiting for a redundant HTTP PUT timer.
+  useEffect(() => {
+    if (
+      saveStatus === 'unsaved' &&
+      connectionStateLabel === 'Synchronized' &&
+      pendingCount === 0 &&
+      title.trim() === lastSavedRef.current.title &&
+      content !== lastSavedRef.current.content
+    ) {
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+      lastSavedRef.current = { ...lastSavedRef.current, content };
+      setSaveStatus('saved');
+    }
+  }, [saveStatus, connectionStateLabel, pendingCount, title, content]);
+
+  // When connectivity recovers after offline editing/saving, automatically sync snapshot & flush pending ops
+  useEffect(() => {
+    if (
+      networkState.classification !== 'offline' &&
+      (saveStatus === 'saved_offline' || pendingCount > 0)
+    ) {
+      persistDocument({ silent: true });
+    }
+  }, [saveStatus, pendingCount, networkState.classification, persistDocument]);
+
+  // Continuous background reconciliation (every 2.5s when online & clean) to ensure
+  // multi-browser edits, title changes, and collaborator lists stay synchronized across Chrome & Edge
+  useEffect(() => {
+    if (
+      loading ||
+      !id ||
+      networkState.classification === 'offline' ||
+      saveStatus !== 'saved' ||
+      pendingCount > 0
+    ) {
+      return undefined;
+    }
+
+    const timer = setInterval(async () => {
+      if (
+        networkState.classification === 'offline' ||
+        saveStatus !== 'saved' ||
+        pendingCount > 0 ||
+        autosaveTimerRef.current !== null
+      ) {
+        return;
+      }
+      try {
+        const remoteDoc = await documentService.getById(id);
+        if (!remoteDoc || autosaveTimerRef.current !== null) return;
+
+        // If the server's updatedAt timestamp has not changed since our last check,
+        // do not touch editor content or re-run session initialization (prevents any flicker/blinking)
+        if (remoteDoc.updatedAt && remoteDoc.updatedAt === lastRemoteUpdatedAtRef.current) {
+          setDocumentMeta((prev) =>
+            prev?.members?.length !== remoteDoc.members?.length ? remoteDoc : prev,
+          );
+          return;
+        }
+
+        lastRemoteUpdatedAtRef.current = remoteDoc.updatedAt || null;
+        setDocumentMeta(remoteDoc);
+
+        if (
+          typeof remoteDoc.title === 'string' &&
+          remoteDoc.title !== latestStateRef.current.title &&
+          autosaveTimerRef.current === null
+        ) {
+          setTitle(remoteDoc.title);
+          latestStateRef.current = { ...latestStateRef.current, title: remoteDoc.title };
+          lastSavedRef.current = { ...lastSavedRef.current, title: remoteDoc.title };
+        }
+
+        const resolvedText = await initializeDocumentSession(remoteDoc, { fromCache: false });
+        if (resolvedText !== latestStateRef.current.content) {
+          editorRef.current?.applyRemoteText(resolvedText);
+          setContent(resolvedText);
+          latestStateRef.current = { ...latestStateRef.current, content: resolvedText };
+          lastSavedRef.current = { ...lastSavedRef.current, content: resolvedText };
+        }
+      } catch {
+        // Ignore transient background poll errors
+      }
+    }, 2500);
+
+    return () => clearInterval(timer);
+  }, [
+    id,
+    loading,
+    networkState.classification,
+    saveStatus,
+    pendingCount,
+    initializeDocumentSession,
+  ]);
+
+  const scheduleAutosave = useCallback(() => {
+    if (!canEdit) return;
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+    }
+    const delay = preferences.editor.autosaveDelayMs ?? 1200;
+    autosaveTimerRef.current = setTimeout(() => {
+      persistDocument({ silent: true });
+    }, delay);
+  }, [canEdit, preferences.editor.autosaveDelayMs, persistDocument]);
+
+  // Ctrl+S / Cmd+S shortcut
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        persistDocument({ silent: false });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [persistDocument]);
+
+  function handleTitleChange(nextTitle) {
+    setTitle(nextTitle);
+    latestStateRef.current = { ...latestStateRef.current, title: nextTitle };
+    setTitleError('');
+    setSaveStatus('unsaved');
+    scheduleAutosave();
+  }
+
+  function handleContentChange(nextContent) {
+    setContent(nextContent);
+    latestStateRef.current = { ...latestStateRef.current, content: nextContent };
+    setSaveStatus('unsaved');
+    scheduleAutosave();
+  }
+
+  function handleLocalEdit({ changeSets, text }) {
+    recordLocalEdit({
+      changeSets,
+      text,
+      title: latestStateRef.current.title,
+    }).catch(() => {});
+  }
+
+  const documentUsers = useMemo(() => {
+    const byId = new Map();
+    const onlineIds = new Set(collaborators.map((c) => c.userId));
+
+    // 1. Document owner
+    if (documentMeta?.ownerId) {
+      byId.set(documentMeta.ownerId, {
+        userId: documentMeta.ownerId,
+        name:
+          (user?.id === documentMeta.ownerId && user?.name) ||
+          documentMeta.ownerName ||
+          'Owner',
+        role: 'owner',
+        isCurrentUser: user?.id === documentMeta.ownerId,
+        isOnline:
+          onlineIds.has(documentMeta.ownerId) ||
+          (user?.id === documentMeta.ownerId && networkState.classification !== 'offline'),
+      });
+    }
+
+    // 2. All document members from backend
+    if (Array.isArray(documentMeta?.members)) {
+      for (const m of documentMeta.members) {
+        const uid = m.userId || m.id;
+        if (!uid) continue;
+        const existing = byId.get(uid);
+        byId.set(uid, {
+          userId: uid,
+          name:
+            (user?.id === uid && user?.name) ||
+            m.name ||
+            m.displayName ||
+            existing?.name ||
+            m.email ||
+            'Collaborator',
+          role: m.permissionLevel || existing?.role || 'edit',
+          isCurrentUser: user?.id === uid,
+          isOnline:
+            onlineIds.has(uid) ||
+            (user?.id === uid && networkState.classification !== 'offline'),
+        });
+      }
+    }
+
+    // 3. All live online collaborators from E4 WebSocket room presence
+    for (const c of collaborators) {
+      const uid = c.userId;
+      if (!uid) continue;
+      const existing = byId.get(uid);
+      byId.set(uid, {
+        userId: uid,
+        name:
+          (user?.id === uid && user?.name) ||
+          c.displayName ||
+          c.name ||
+          existing?.name ||
+          'Collaborator',
+        role:
+          c.permission ||
+          existing?.role ||
+          (uid === documentMeta?.ownerId ? 'owner' : 'edit'),
+        isCurrentUser: user?.id === uid,
+        isOnline: true,
+      });
+    }
+
+    // 4. Always ensure the current user is shown
+    if (user?.id && !byId.has(user.id)) {
+      byId.set(user.id, {
+        userId: user.id,
+        name: user.name || user.email || 'You',
+        role: documentMeta?.permission || 'owner',
+        isCurrentUser: true,
+        isOnline: networkState.classification !== 'offline',
+      });
+    }
+
+    return Array.from(byId.values());
+  }, [collaborators, documentMeta, user, networkState.classification]);
+
+  async function handleAddCollaborator(event) {
+    event.preventDefault();
+    const email = shareEmail.trim();
+    if (!email) return;
+    setSharing(true);
+    try {
+      const updatedMembers = await documentService.addMember(id, {
+        email,
+        permissionLevel: sharePermission,
+      });
+      setDocumentMeta((prev) => (prev ? { ...prev, members: updatedMembers } : prev));
+      setShareEmail('');
+      setShowShareForm(false);
+      toast.success(`Added ${email} to this document.`);
+    } catch (err) {
+      toast.error(err?.message || 'Could not add collaborator.');
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <Spinner size="lg" label="Loading document" />
+        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Opening document…</p>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center dark:bg-slate-950">
+        <div className="max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
+            Unable to open document
+          </h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{loadError}</p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Button variant="secondary" onClick={() => navigate('/dashboard')}>
+              Back to Dashboard
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      {/* Top editor bar */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Link
+              to="/dashboard"
+              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              ← Dashboard
+            </Link>
+            <div className="min-w-0 flex-1">
+              <input
+                type="text"
+                aria-label="Document title"
+                value={title}
+                onChange={(e) => handleTitleChange(e.target.value)}
+                onBlur={() => {
+                  if (saveStatus === 'unsaved') persistDocument({ silent: true });
+                }}
+                disabled={!canEdit}
+                maxLength={DOCUMENT_TITLE_MAX_LENGTH}
+                className="w-full truncate rounded-md border border-transparent bg-transparent px-2 py-1 text-base font-semibold text-slate-900 hover:border-slate-200 focus:border-blue-500 focus:bg-white focus:outline-none dark:text-white dark:hover:border-slate-700 dark:focus:bg-slate-950"
+              />
+              {titleError && (
+                <p className="px-2 text-xs font-medium text-red-600 dark:text-red-400">
+                  {titleError}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {offlineStatus?.flag && offlineStatus.flag !== 'none' && (
+              <span
+                data-testid="offline-duration-flag"
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                  offlineStatus.flag === 'longterm'
+                    ? 'border-red-300 bg-red-100 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200'
+                    : 'border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                }`}
+              >
+                {offlineStatus.flag === 'longterm' ? '24h+ Long-Term Offline' : '12h+ Extended Offline'}
+              </span>
+            )}
+
+            <span
+              data-testid="save-status"
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                SAVE_STATUS_STYLES[saveStatus] || SAVE_STATUS_STYLES.saved
+              }`}
+            >
+              {SAVE_STATUS_LABELS[saveStatus] || 'Saved'}
+            </span>
+
+            {canEdit ? (
+              <Button
+                size="sm"
+                onClick={() => persistDocument({ silent: false })}
+                loading={saveStatus === 'saving'}
+              >
+                Save
+              </Button>
+            ) : (
+              <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                Read-only
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Top Telemetry & Document Parameters Bar (E1, E2, E4 & Document Stats) */}
+        <div className="border-t border-slate-200/80 bg-gradient-to-r from-slate-50 via-white to-slate-50 py-2 text-xs text-slate-600 shadow-2xs dark:border-slate-800 dark:from-slate-900 dark:via-slate-900/95 dark:to-slate-900 dark:text-slate-300">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span
+                data-testid="word-count"
+                className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                {stats.words} {stats.words === 1 ? 'word' : 'words'}
+              </span>
+              <span
+                data-testid="char-count"
+                className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                {stats.chars} {stats.chars === 1 ? 'character' : 'characters'}
+              </span>
+
+              <span
+                data-testid="e1-network-status"
+                className="inline-flex flex-wrap items-center gap-1.5"
+              >
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 font-semibold shadow-2xs ${
+                    networkState.classification === 'good'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : networkState.classification === 'low'
+                        ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300'
+                        : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/70 dark:bg-red-950/60 dark:text-red-300'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      networkState.classification === 'good'
+                        ? 'bg-emerald-500 animate-pulse'
+                        : networkState.classification === 'low'
+                          ? 'bg-amber-500'
+                          : 'bg-red-500'
+                    }`}
+                  />
+                  Network: {networkState.displayStatus || networkState.status}
+                </span>
+                <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  RTT: {networkState.rttMs !== null ? `${networkState.rttMs} ms` : 'Unavailable'}
+                </span>
+                <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  Downlink:{' '}
+                  {networkState.downlinkMbps !== null
+                    ? `${networkState.downlinkMbps} Mbps`
+                    : 'Unavailable'}
+                </span>
+                <span className="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50/70 px-2 py-0.5 font-medium text-indigo-700 shadow-2xs dark:border-indigo-800/70 dark:bg-indigo-950/50 dark:text-indigo-300">
+                  Mode: {networkState.modeLabel}
+                </span>
+                <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  Endpoint: {networkState.endpoint}
+                </span>
+              </span>
+
+              <span
+                data-testid="e4-collab-status"
+                className="inline-flex flex-wrap items-center gap-1.5"
+              >
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 font-medium shadow-2xs ${
+                    connectionStateLabel === 'Synchronized' || connectionStateLabel === 'Connected'
+                      ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300'
+                      : 'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  Collab: {connectionStateLabel}
+                </span>
+                <span
+                  data-testid="e2-pending-count"
+                  className={`inline-flex items-center rounded-md border px-2 py-0.5 font-semibold shadow-2xs ${
+                    pendingCount === 0
+                      ? 'border-emerald-200 bg-emerald-50/80 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300'
+                      : 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300'
+                  }`}
+                >
+                  Pending ops: {pendingCount}
+                </span>
+                {lastSyncedAt && (
+                  <span className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    Last sync: {formatFullDateTime(lastSyncedAt)}
+                  </span>
+                )}
+              </span>
+            </div>
+
+            <div className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              Last updated: {formatFullDateTime(documentMeta?.updatedAt)}
+            </div>
+          </div>
+
+          {/* Active Collaborators & Document Users Bar */}
+          <div className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 px-4 pt-2 sm:px-6 dark:border-slate-800/70">
+            <div
+              data-testid="active-users-list"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+                Users ({documentUsers.length}):
+              </span>
+              {documentUsers.map((u) => (
+                <span
+                  key={u.userId}
+                  data-testid="document-user-badge"
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium shadow-2xs ${
+                    u.isOnline
+                      ? 'border-emerald-200 bg-emerald-50/90 text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/70 dark:text-emerald-200'
+                      : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      u.isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                    }`}
+                    title={u.isOnline ? 'Online & working' : 'Offline'}
+                  />
+                  <span className="font-semibold">{u.name}</span>
+                  {u.isCurrentUser && (
+                    <span className="text-[10px] font-medium opacity-75">(You)</span>
+                  )}
+                  <span className="rounded bg-black/5 px-1.5 py-0.2 text-[10px] font-medium capitalize dark:bg-white/10">
+                    {u.role}
+                  </span>
+                </span>
+              ))}
+            </div>
+
+            {canEdit && (
+              <div className="flex items-center gap-2">
+                {!showShareForm ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowShareForm(true)}
+                    className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                  >
+                    + Add User
+                  </button>
+                ) : (
+                  <form onSubmit={handleAddCollaborator} className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      type="email"
+                      value={shareEmail}
+                      onChange={(e) => setShareEmail(e.target.value)}
+                      placeholder="User email to add…"
+                      required
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    />
+                    <select
+                      value={sharePermission}
+                      onChange={(e) => setSharePermission(e.target.value)}
+                      aria-label="Collaborator permission"
+                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <option value="edit">Can edit</option>
+                      <option value="view">View only</option>
+                    </select>
+                    <button
+                      type="submit"
+                      disabled={sharing}
+                      className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                    >
+                      {sharing ? 'Adding…' : 'Add'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowShareForm(false);
+                        setShareEmail('');
+                      }}
+                      className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Formatting toolbar */}
+        {canEdit && (
+          <div className="border-t border-slate-100 bg-slate-50/70 dark:border-slate-800/80 dark:bg-slate-900/60">
+            <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-1.5 sm:px-6">
+              <button
+                type="button"
+                onClick={() => editorRef.current?.toggleLinePrefix('# ')}
+                className="rounded px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Heading 1"
+              >
+                H1
+              </button>
+              <button
+                type="button"
+                onClick={() => editorRef.current?.toggleLinePrefix('## ')}
+                className="rounded px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Heading 2"
+              >
+                H2
+              </button>
+              <span className="mx-1 h-4 w-px bg-slate-300 dark:bg-slate-700" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => editorRef.current?.wrapSelection('**', '**', 'bold text')}
+                className="rounded px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Bold"
+              >
+                B
+              </button>
+              <button
+                type="button"
+                onClick={() => editorRef.current?.wrapSelection('*', '*', 'italic text')}
+                className="rounded px-2 py-1 text-xs italic text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Italic"
+              >
+                I
+              </button>
+              <button
+                type="button"
+                onClick={() => editorRef.current?.wrapSelection('`', '`', 'code')}
+                className="rounded px-2 py-1 font-mono text-xs text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Inline code"
+              >
+                {'</>'}
+              </button>
+              <button
+                type="button"
+                onClick={() => editorRef.current?.toggleLinePrefix('- ')}
+                className="rounded px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Bullet list"
+              >
+                • List
+              </button>
+              <button
+                type="button"
+                onClick={() => editorRef.current?.toggleLinePrefix('> ')}
+                className="rounded px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Quote"
+              >
+                “ Quote
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Main editor surface */}
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6">
+        <CodeEditor
+          ref={editorRef}
+          value={content}
+          onChange={handleContentChange}
+          onLocalEdit={handleLocalEdit}
+          readOnly={!canEdit}
+          dark={resolvedTheme === 'dark'}
+          fontSize={preferences.editor.fontSize}
+          showLineNumbers={preferences.editor.lineNumbers}
+          wordWrap={preferences.editor.wordWrap}
+          tabSize={preferences.editor.tabSize}
+          className="flex-1 shadow-xs"
+        />
+      </main>
+    </div>
+  );
+}

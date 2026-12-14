@@ -1,0 +1,12 @@
+{
+  "name": "@collab-editor/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Constants and validation rules shared by the client and the server",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./constants": "./constants/index.js",
+    "./validation": "./validation/index.js"
+  }
+}
