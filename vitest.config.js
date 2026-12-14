@@ -62,7 +62,7 @@ export default defineConfig({
           env: { NODE_ENV: 'test' },
           testTimeout: 60_000,
           hookTimeout: 120_000,
-          // The PostgreSQL suites share one embedded server; run files sequentially.
+          // The PostgreSQL suites share one embedded server; run file sequentially
           fileParallelism: false,
         },
       },
