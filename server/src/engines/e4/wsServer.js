@@ -407,6 +407,51 @@ export function createCollaborationWsServer({
         case MESSAGE_TYPES.DELTA:
           await handleDelta(context, envelope);
           break;
+        case MESSAGE_TYPES.DIGEST: {
+          await assertActiveSession(context);
+          if (!roomManager.isMemberOfRoom(envelope.docId, context.connectionId)) {
+            await verifyDocumentAccess(context.user.id, envelope.docId, {
+              requireEdit: false,
+              forMsgId: envelope.msgId,
+            });
+          }
+          const reconstructed = await e3Store.reconstructDocument(envelope.docId);
+          const converged = envelope.payload.digest === reconstructed.digest;
+
+          sendRaw(
+            context.ws,
+            encodeMessage(MESSAGE_TYPES.DIGEST, {
+              docId: envelope.docId,
+              msgId: envelope.msgId,
+              payload: {
+                digest: reconstructed.digest,
+                serverVV: reconstructed.versionVector,
+                converged,
+                forMsgId: envelope.msgId,
+              },
+            }),
+          );
+
+          if (!converged) {
+            const catchUp = await e3Store.generateCatchUpDelta(
+              envelope.docId,
+              envelope.payload.vv || {},
+            );
+            sendRaw(
+              context.ws,
+              encodeMessage(MESSAGE_TYPES.SYNC_RESP, {
+                docId: envelope.docId,
+                msgId: envelope.msgId,
+                payload: {
+                  ops: catchUp.envelope.ops,
+                  serverVV: catchUp.serverVersionVector,
+                  ...(catchUp.fullText !== undefined ? { fullText: catchUp.fullText } : {}),
+                },
+              }),
+            );
+          }
+          break;
+        }
         case MESSAGE_TYPES.PRESENCE: {
           await assertActiveSession(context);
           if (!roomManager.isMemberOfRoom(envelope.docId, context.connectionId)) {

@@ -66,6 +66,10 @@ export function useCollaborationSession({
   const [offlineStatus, setOfflineStatus] = useState(() =>
     sessionRef.current.e2Engine.getOfflineStatus(),
   );
+  const [memoryBufferStatus, setMemoryBufferStatus] = useState(() =>
+    sessionRef.current.e2Engine.getMemoryBufferStatus(),
+  );
+  const [storageWarning, setStorageWarning] = useState('');
 
   const refreshStatus = useCallback(async () => {
     const current = sessionRef.current;
@@ -73,6 +77,7 @@ export function useCollaborationSession({
     const status = current.e4Engine.getStatus();
     setCollabStatus(status);
     setOfflineStatus(current.e2Engine.getOfflineStatus());
+    setMemoryBufferStatus(current.e2Engine.getMemoryBufferStatus());
     if (current.docId) {
       try {
         const count = await current.e2Engine.getPendingCount(
@@ -332,6 +337,22 @@ export function useCollaborationSession({
     const unsubPersisted = e2Engine.on(E2_EVENTS.OPERATION_PERSISTED, refreshStatus);
     const unsubOffline = e2Engine.on(E2_EVENTS.OFFLINE_STATE_CHANGED, refreshStatus);
     const unsubFlag = e2Engine.on(E2_EVENTS.OFFLINE_FLAG_CHANGED, refreshStatus);
+    const unsubMemFull = e2Engine.on(E2_EVENTS.MEMORY_LIMIT_REACHED, (evt) => {
+      setMemoryBufferStatus({ size: evt.size, max: evt.max, full: true });
+      setStorageWarning(
+        `Offline memory fallback buffer reached its ${evt.max}-operation limit. Editing is paused until IndexedDB storage recovers.`,
+      );
+    });
+    const unsubMemCleared = e2Engine.on(E2_EVENTS.MEMORY_LIMIT_CLEARED, (evt) => {
+      setMemoryBufferStatus({ size: evt.size, max: evt.max, full: false });
+      setStorageWarning('');
+    });
+    const unsubStorageErr = e2Engine.on(E2_EVENTS.STORAGE_ERROR, (evt) => {
+      if (evt?.message) {
+        setStorageWarning(evt.message);
+      }
+      refreshStatus();
+    });
 
     e2Engine.initialize({ userId, attachListeners: true }).catch(() => {});
 
@@ -349,10 +370,24 @@ export function useCollaborationSession({
       unsubPersisted();
       unsubOffline();
       unsubFlag();
+      unsubMemFull();
+      unsubMemCleared();
+      unsubStorageErr();
       e4Engine.shutdown().catch(() => {});
       e2Engine.shutdown();
     };
   }, [docId, userId, e1Engine, autoConnect, refreshStatus]);
+
+  const retryStorageFlush = useCallback(async () => {
+    const current = sessionRef.current;
+    if (!current) return { flushedCount: 0, remainingCount: 0 };
+    const result = await current.e2Engine.flushMemoryFallback();
+    if (result.remainingCount === 0) {
+      setStorageWarning('');
+    }
+    await refreshStatus();
+    return result;
+  }, [refreshStatus]);
 
   const getLocalOperations = useCallback(() => {
     const current = sessionRef.current;
@@ -379,6 +414,10 @@ export function useCollaborationSession({
     pendingCount,
     lastSyncedAt: collabStatus.lastSyncedAt || null,
     offlineStatus,
+    memoryBufferStatus,
+    memoryBufferFull: Boolean(memoryBufferStatus?.full),
+    storageWarning,
+    retryStorageFlush,
     initializeDocumentSession,
     recordLocalEdit,
     acknowledgeServerSync,

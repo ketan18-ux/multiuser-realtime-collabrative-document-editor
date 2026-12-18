@@ -10,6 +10,8 @@ export const E2_EVENTS = Object.freeze({
   RETRY_SCHEDULED: 'retryScheduled',
   STORAGE_ERROR: 'storageError',
   OFFLINE_FLAG_CHANGED: 'offlineFlagChanged',
+  MEMORY_LIMIT_REACHED: 'memoryLimitReached',
+  MEMORY_LIMIT_CLEARED: 'memoryLimitCleared',
 });
 
 export class E2EventEmitter {

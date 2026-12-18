@@ -17,6 +17,7 @@ export function createDocumentRoutes({ documentController, authenticate }) {
   router.get('/:id', documentController.get);
   router.get('/:id/members', documentController.listMembers);
   router.post('/:id/members', documentController.addMember);
+  router.get('/:id/metrics', documentController.getMetrics);
   router.put('/:id', validateRequest({ body: documentReplaceSchema }), documentController.update);
   router.patch('/:id', validateRequest({ body: documentPatchSchema }), documentController.update);
   router.delete('/:id', documentController.remove);

@@ -189,6 +189,13 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
     expect(aliceEditorText).toBe('Hello Dear World!');
     expect(bobEditorText).toBe('Hello Dear World!');
 
+    // Explicitly verify convergence via E4 DIGEST frame against the server's E3 Document Store
+    const aliceDigestVerified = waitForEvent(e4Alice, E4_EVENTS.CONVERGENCE_VERIFIED);
+    expect(e4Alice.verifyConvergence()).toBe(true);
+    const digestEvt = await aliceDigestVerified;
+    expect(digestEvt.converged).toBe(true);
+    expect(digestEvt.localDigest).toBe(digestEvt.serverDigest);
+
     await e4Alice.shutdown();
     await e4Bob.shutdown();
   });

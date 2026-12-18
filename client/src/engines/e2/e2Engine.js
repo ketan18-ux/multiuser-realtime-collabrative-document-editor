@@ -207,6 +207,14 @@ export class E2Engine {
     return this.offlineTracker.getStatus();
   }
 
+  getMemoryBufferStatus() {
+    return this.storage.getMemoryBufferStatus();
+  }
+
+  async flushMemoryFallback() {
+    return this.storage.flushMemoryFallback();
+  }
+
   async recalculateOfflineDuration() {
     return this.offlineTracker.recalculate();
   }

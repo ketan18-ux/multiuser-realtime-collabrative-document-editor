@@ -1,6 +1,7 @@
 import { E2EventEmitter } from '../../e2/events/e2EventEmitter.js';
 import { E1_EVENTS, SYNC_MODES, ENDPOINTS } from '../../e1/index.js';
 import { MAX_BATCH_OPERATIONS } from '../../../../../server/src/engines/e3/operations/operationValidator.js';
+import { computeDocumentDigest } from '../../../../../server/src/engines/e3/metrics/e3Metrics.js';
 import {
   MESSAGE_TYPES,
   encodeMessage,
@@ -34,6 +35,7 @@ export const E4_EVENTS = Object.freeze({
   REMOTE_OPERATIONS_APPLIED: 'remoteOperationsApplied',
   SYNC_COMPLETED: 'syncCompleted',
   ACK_RECEIVED: 'ackReceived',
+  CONVERGENCE_VERIFIED: 'convergenceVerified',
   PRESENCE_UPDATED: 'presenceUpdated',
   PROTOCOL_ERROR: 'protocolError',
   ENDPOINT_SWITCHED: 'endpointSwitched',
@@ -64,6 +66,7 @@ export class E4ClientEngine {
     cloudWsUrl = null,
     wsFactory = (url) => new WebSocket(url),
     deltaCoalesceWindowMs = 80,
+    heartbeatIntervalMs = 15000,
     setTimer = (fn, ms) => setTimeout(fn, ms),
     clearTimer = (id) => clearTimeout(id),
   }) {
@@ -82,6 +85,7 @@ export class E4ClientEngine {
     };
     this.wsFactory = wsFactory;
     this.deltaCoalesceWindowMs = deltaCoalesceWindowMs;
+    this.heartbeatIntervalMs = heartbeatIntervalMs;
     this.setTimer = setTimer;
     this.clearTimer = clearTimer;
 
@@ -103,6 +107,8 @@ export class E4ClientEngine {
     this.permission = 'owner';
     this.pendingCount = 0;
     this.lastSyncedAt = null;
+    this.lastPongAt = null;
+    this.lastConvergenceResult = null;
 
     /** @type {Map<string, { msgId: string, serverId: string, ops: Array<object> }>} */
     this.inFlightBatches = new Map();
@@ -110,6 +116,7 @@ export class E4ClientEngine {
 
     this.#intentionallyClosed = false;
     this.#coalesceTimer = null;
+    this.#heartbeatTimer = null;
     this.#unsubE1 = [];
 
     if (this.e1Engine) {
@@ -119,6 +126,7 @@ export class E4ClientEngine {
 
   #intentionallyClosed;
   #coalesceTimer;
+  #heartbeatTimer;
   #unsubE1;
 
   on(event, listener) {
@@ -284,6 +292,8 @@ export class E4ClientEngine {
     addListener('open', () => {
       if (this.ws !== socket) return;
       this.reconnectionManager.reset();
+      this.lastPongAt = Date.now();
+      this.#startHeartbeat();
       this.#setConnectionState(CONNECTION_STATES.CONNECTED);
       this.sendJoinDocument();
     });
@@ -296,6 +306,7 @@ export class E4ClientEngine {
 
     addListener('close', (event) => {
       if (this.ws !== socket) return;
+      this.#stopHeartbeat();
       this.ws = null;
       this.joinedRoom = false;
       const closeCode = typeof event === 'number' ? event : event?.code;
@@ -356,6 +367,25 @@ export class E4ClientEngine {
     return true;
   }
 
+  /**
+   * Sends `DIGEST` containing the SHA-256 hash of E3's reconstructed text so the server
+   * can verify exact replica convergence (`CONVERGENCE_VERIFIED`) or trigger catch-up sync.
+   */
+  verifyConvergence() {
+    if (!this.ws || this.ws.readyState !== 1 || !this.joinedRoom) return false;
+    const digest = computeDocumentDigest(this.rgaEngine.getText());
+    const frame = encodeMessage(MESSAGE_TYPES.DIGEST, {
+      docId: this.docId,
+      payload: {
+        digest,
+        vv: this.rgaEngine.getVersionVectorObject(),
+        opCount: this.rgaEngine.getOperations().length,
+      },
+    });
+    this.ws.send(frame);
+    return true;
+  }
+
   // ---------------------------------------------------------------------------
   // Local Operations Flow: Editor -> E3 -> E2 (Persist FIRST) -> E1 -> E4 -> Server
   // ---------------------------------------------------------------------------
@@ -386,6 +416,16 @@ export class E4ClientEngine {
    */
   async submitLocalOperations(ops = []) {
     if (!Array.isArray(ops) || ops.length === 0) return { persisted: 0, sent: false };
+
+    // Backpressure guard (LIM-01): pause transmission if E2 in-memory fallback buffer is saturated
+    if (this.e2Engine?.storage?.isMemoryBufferFull?.()) {
+      return {
+        persisted: 0,
+        sent: false,
+        backpressured: true,
+        pendingCount: this.pendingCount,
+      };
+    }
 
     // 1. Write-ahead persistence in E2 IndexedDB BEFORE any network transmission
     await this.e2Engine.persistOperations(this.docId, ops, { userId: this.userId });
@@ -537,11 +577,17 @@ export class E4ClientEngine {
       case MESSAGE_TYPES.ACK:
         await this.#onAck(envelope);
         break;
+      case MESSAGE_TYPES.DIGEST:
+        this.#onDigest(envelope);
+        break;
       case MESSAGE_TYPES.PRESENCE:
         this.#onPresence(envelope);
         break;
       case MESSAGE_TYPES.ERROR:
         await this.#onError(envelope);
+        break;
+      case MESSAGE_TYPES.PONG:
+        this.lastPongAt = Date.now();
         break;
       case MESSAGE_TYPES.PING:
         if (this.ws && this.ws.readyState === 1) {
@@ -685,6 +731,26 @@ export class E4ClientEngine {
       this.#setConnectionState(CONNECTION_STATES.SYNCHRONIZED);
     }
 
+    // Persist compact client sync telemetry in IndexedDB `metrics` (FR-5.1)
+    if (typeof this.e2Engine.recordLocalMetric === 'function') {
+      const mode = this.e1Engine ? this.e1Engine.getStatus().mode : SYNC_MODES.FULL;
+      const fullBytes = new TextEncoder().encode(this.rgaEngine.getText()).length;
+      const payloadBytes = ackTargets.length > 0 ? new TextEncoder().encode(JSON.stringify(ackTargets)).length : 0;
+      this.e2Engine
+        .recordLocalMetric({
+          docId: this.docId,
+          server: serverId,
+          mode,
+          payloadBytes,
+          fullBytes,
+          duplicates,
+          held: this.rgaEngine.holdBuffer.size,
+          success: true,
+          converged: this.rgaEngine.holdBuffer.size === 0,
+        })
+        .catch(() => {});
+    }
+
     this.emitter.emit(E4_EVENTS.ACK_RECEIVED, {
       docId: this.docId,
       serverId,
@@ -699,6 +765,19 @@ export class E4ClientEngine {
     if (e2Ack.pendingCount > 0 && this.joinedRoom) {
       await this.drainPendingQueue();
     }
+  }
+
+  #onDigest(envelope) {
+    const localDigest = computeDocumentDigest(this.rgaEngine.getText());
+    const result = {
+      docId: this.docId,
+      serverDigest: envelope.payload.digest,
+      localDigest,
+      converged: Boolean(envelope.payload.converged) && envelope.payload.digest === localDigest,
+      serverVV: envelope.payload.serverVV || {},
+    };
+    this.lastConvergenceResult = result;
+    this.emitter.emit(E4_EVENTS.CONVERGENCE_VERIFIED, result);
   }
 
   #onPresence(envelope) {
@@ -780,8 +859,34 @@ export class E4ClientEngine {
     });
   }
 
+  #startHeartbeat() {
+    this.#stopHeartbeat();
+    if (!this.heartbeatIntervalMs || this.heartbeatIntervalMs <= 0) return;
+    this.#heartbeatTimer = setInterval(() => {
+      if (!this.ws || this.ws.readyState !== 1) return;
+      try {
+        this.ws.send(
+          encodeMessage(MESSAGE_TYPES.PING, {
+            payload: { t: Date.now() },
+          }),
+        );
+      } catch {
+        // Ignore transient send errors; close listener will trigger reconnect
+      }
+    }, this.heartbeatIntervalMs);
+    this.#heartbeatTimer.unref?.();
+  }
+
+  #stopHeartbeat() {
+    if (this.#heartbeatTimer !== null) {
+      clearInterval(this.#heartbeatTimer);
+      this.#heartbeatTimer = null;
+    }
+  }
+
   #closeCurrentSocket({ intentional = true } = {}) {
     this.#intentionallyClosed = intentional;
+    this.#stopHeartbeat();
     if (this.#coalesceTimer !== null) {
       this.clearTimer(this.#coalesceTimer);
       this.#coalesceTimer = null;

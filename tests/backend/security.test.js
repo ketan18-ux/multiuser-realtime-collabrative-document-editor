@@ -80,6 +80,24 @@ describe('Security middleware', () => {
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('NOT_FOUND');
   });
+
+  it('enforces ALLOWED_EMAILS allowlist when configured', async () => {
+    const baseAuth = createTestConfig().auth;
+    const { app } = await make({
+      auth: { ...baseAuth, allowedEmails: ['alice@example.com', 'bob@example.com'] },
+    });
+
+    const allowed = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Alice', email: 'alice@example.com', password: VALID_PASSWORD });
+    expect(allowed.status).toBe(201);
+
+    const blocked = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Eve', email: 'eve@example.com', password: VALID_PASSWORD });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.code).toBe('FORBIDDEN');
+  });
 });
 
 describe('Configuration', () => {

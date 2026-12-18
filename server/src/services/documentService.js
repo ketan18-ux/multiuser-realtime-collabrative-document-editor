@@ -212,6 +212,29 @@ export function createDocumentService({ db }) {
     await db.documents.delete(documentId);
   }
 
+  async function getMetrics(userId, documentId, { limit = 100 } = {}) {
+    await getAccessibleDocument(userId, documentId);
+    const metrics = db.metrics?.listForDocument
+      ? await db.metrics.listForDocument(documentId, { limit })
+      : [];
+    const total = metrics.length;
+    const successes = metrics.filter((m) => m.success).length;
+    const convergedEvents = metrics.filter((m) => m.converged !== false).length;
+    const ratios = metrics.filter((m) => m.fullBytes > 0).map((m) => m.payloadBytes / m.fullBytes);
+    const meanPayloadRatio =
+      ratios.length > 0 ? ratios.reduce((sum, r) => sum + r, 0) / ratios.length : 0;
+
+    return {
+      metrics,
+      summary: {
+        totalEvents: total,
+        successRate: total > 0 ? successes / total : 1,
+        convergenceRate: total > 0 ? convergedEvents / total : 1,
+        meanPayloadRatio: Number(meanPayloadRatio.toFixed(4)),
+      },
+    };
+  }
+
   return {
     listDocuments,
     createDocument,
@@ -220,5 +243,6 @@ export function createDocumentService({ db }) {
     deleteDocument,
     listMembers,
     addMember,
+    getMetrics,
   };
 }

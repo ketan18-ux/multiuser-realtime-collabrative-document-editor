@@ -15,12 +15,24 @@ const JWT_ALGORITHM = 'HS256';
  */
 export function createAuthService({ db, config }) {
   const { auth } = config;
+  const allowedEmailSet = Array.isArray(auth.allowedEmails) && auth.allowedEmails.length > 0
+    ? new Set(auth.allowedEmails.map((e) => String(e).trim().toLowerCase()).filter(Boolean))
+    : null;
+
+  function assertEmailAllowed(email) {
+    if (!allowedEmailSet) return;
+    const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    if (!allowedEmailSet.has(normalized)) {
+      throw HttpError.forbidden('This email address is not on the approved collaborator allowlist.');
+    }
+  }
 
   // Hash used to keep response times similar when the email does not exist,
   // which prevents account enumeration through timing.
   const dummyHashPromise = bcrypt.hash('timing-equaliser-password', auth.bcryptRounds);
 
   async function register({ name, email, password }) {
+    assertEmailAllowed(email);
     const existing = await db.users.findByEmail(email);
     if (existing) {
       throw emailInUseError();
@@ -36,6 +48,7 @@ export function createAuthService({ db, config }) {
   }
 
   async function verifyCredentials({ email, password }) {
+    assertEmailAllowed(email);
     const user = await db.users.findByEmail(email, { includePasswordHash: true });
     const hash = user?.passwordHash ?? (await dummyHashPromise);
     const matches = await bcrypt.compare(password, hash);

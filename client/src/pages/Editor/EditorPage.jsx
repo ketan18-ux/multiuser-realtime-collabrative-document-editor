@@ -70,6 +70,9 @@ export function EditorPage() {
     pendingCount,
     lastSyncedAt,
     offlineStatus,
+    memoryBufferFull,
+    storageWarning,
+    retryStorageFlush,
     initializeDocumentSession,
     recordLocalEdit,
     acknowledgeServerSync,
@@ -856,13 +859,29 @@ export function EditorPage() {
       </header>
 
       {/* Main editor surface */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 px-4 py-6 sm:px-6">
+        {(memoryBufferFull || storageWarning) && (
+          <div
+            role="alert"
+            data-testid="e2-storage-warning"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-200"
+          >
+            <span>{storageWarning}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => retryStorageFlush().catch(() => {})}
+            >
+              Retry storage flush
+            </Button>
+          </div>
+        )}
         <CodeEditor
           ref={editorRef}
           value={content}
           onChange={handleContentChange}
           onLocalEdit={handleLocalEdit}
-          readOnly={!canEdit}
+          readOnly={!canEdit || memoryBufferFull}
           dark={resolvedTheme === 'dark'}
           fontSize={preferences.editor.fontSize}
           showLineNumbers={preferences.editor.lineNumbers}

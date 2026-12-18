@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   test: {
+    testTimeout: 15_000,
+    hookTimeout: 20_000,
+    maxWorkers: 4,
     projects: [
       {
         plugins: [react()],

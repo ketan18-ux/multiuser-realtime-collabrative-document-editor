@@ -241,5 +241,35 @@ export function describeDocumentApi(label, createContext) {
       expect(save2.body.document.content).toContain('FirstWord ');
       expect(save2.body.document.content).toContain('SecondWord');
     });
+
+    it('exposes document sync_metrics and summary KPIs via GET /api/documents/:id/metrics', async () => {
+      const doc = (await alice.agent.post('/api/documents').send({ title: 'KPI Doc', content: 'Hello' })).body
+        .document;
+      await ctx.db.metrics.record({
+        id: randomUUID(),
+        docId: doc.id,
+        userId: alice.user.id,
+        server: 'local',
+        mode: 'delta',
+        payloadBytes: 120,
+        fullBytes: 2400,
+        success: true,
+        converged: true,
+        recoveryOutcome: null,
+      });
+
+      const metricsRes = await alice.agent.get(`/api/documents/${doc.id}/metrics`);
+      expect(metricsRes.status).toBe(200);
+      expect(metricsRes.body.metrics).toHaveLength(1);
+      expect(metricsRes.body.summary).toMatchObject({
+        totalEvents: 1,
+        successRate: 1,
+        convergenceRate: 1,
+        meanPayloadRatio: 0.05,
+      });
+
+      // Unauthorized user gets 404
+      expect((await bob.agent.get(`/api/documents/${doc.id}/metrics`)).status).toBe(404);
+    });
   });
 }

@@ -104,6 +104,10 @@ export function loadConfig(overrides = {}) {
       cookieName: readString('COOKIE_NAME', 'ce_session'),
       cookieSecure,
       cookieSameSite: sameSite,
+      allowedEmails: readString('ALLOWED_EMAILS', '')
+        .split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
     },
     rateLimit: {
       windowMs: readInt('LOGIN_RATE_LIMIT_WINDOW_MS', 15 * 60 * 1000),

@@ -105,6 +105,21 @@ describe('E4 Message Protocol & Room Management (Tests 9–24)', () => {
       message: 'Access denied',
       forMsgId: 'join-1',
     });
+
+    // DIGEST convergence frame
+    const digestMsg = decodeMessage(
+      encodeMessage(MESSAGE_TYPES.DIGEST, {
+        docId,
+        msgId: 'digest-1',
+        payload: { digest: 'a'.repeat(64), vv: { siteA: 1 }, opCount: 1, converged: true },
+      }),
+    );
+    expect(digestMsg.payload).toEqual({
+      digest: 'a'.repeat(64),
+      vv: { siteA: 1 },
+      opCount: 1,
+      converged: true,
+    });
   });
 
   it('22, 23 & 24. rejects malformed JSON, invalid message types, unsupported protocol versions, and invalid operations', () => {
@@ -203,5 +218,26 @@ describe('E4 Message Protocol & Room Management (Tests 9–24)', () => {
 
     rooms.removeConnection('conn-3');
     expect(rooms.getRoomCount()).toBe(0);
+
+    // Slow/paused client bufferedAmount backpressure guard skips stalled sockets
+    const cappedRooms = new RoomManager({ maxBufferedAmountBytes: 100 });
+    const fastMsgs = [];
+    const slowMsgs = [];
+    cappedRooms.joinRoom('doc-cap', {
+      connectionId: 'fast',
+      ws: { readyState: 1, bufferedAmount: 0, send: (m) => fastMsgs.push(m) },
+      user: { id: 'u1', name: 'Fast' },
+      permission: 'edit',
+    });
+    cappedRooms.joinRoom('doc-cap', {
+      connectionId: 'slow',
+      ws: { readyState: 1, bufferedAmount: 5000, send: (m) => slowMsgs.push(m) },
+      user: { id: 'u2', name: 'Slow' },
+      permission: 'edit',
+    });
+    const sent = cappedRooms.broadcastToRoom('doc-cap', 'delta-frame');
+    expect(sent).toBe(1);
+    expect(fastMsgs).toEqual(['delta-frame']);
+    expect(slowMsgs).toHaveLength(0);
   });
 });

@@ -13,6 +13,7 @@ export const MESSAGE_TYPES = Object.freeze({
   SYNC_REQ: 'SYNC_REQ',
   SYNC_RESP: 'SYNC_RESP',
   ACK: 'ACK',
+  DIGEST: 'DIGEST',
   ERROR: 'ERROR',
   CONNECTION_STATUS: 'CONNECTION_STATUS',
   PRESENCE: 'PRESENCE',
@@ -84,6 +85,7 @@ export function createEnvelope(
     MESSAGE_TYPES.SYNC_REQ,
     MESSAGE_TYPES.SYNC_RESP,
     MESSAGE_TYPES.ACK,
+    MESSAGE_TYPES.DIGEST,
     MESSAGE_TYPES.PRESENCE,
   ];
   if (typesRequiringDocId.includes(type)) {
@@ -226,6 +228,27 @@ function validatePayloadByType(type, payload, msgId) {
         vvAfter: validateVersionVectorObject(payload.vvAfter ?? {}, msgId),
         accepted: Number(payload.accepted ?? 0),
         duplicates: Number(payload.duplicates ?? 0),
+      };
+
+    case MESSAGE_TYPES.DIGEST:
+      if (typeof payload.digest !== 'string' || !/^[a-f0-9]{16,128}$/i.test(payload.digest)) {
+        throw new ProtocolError(
+          WS_ERROR_CODES.INVALID_MESSAGE,
+          'DIGEST payload requires a hex "digest" string.',
+          { forMsgId: msgId },
+        );
+      }
+      return {
+        digest: payload.digest.toLowerCase(),
+        ...(payload.vv ? { vv: validateVersionVectorObject(payload.vv, msgId) } : {}),
+        ...(payload.serverVV
+          ? { serverVV: validateVersionVectorObject(payload.serverVV, msgId) }
+          : {}),
+        ...(Number.isInteger(payload.opCount) && payload.opCount >= 0
+          ? { opCount: payload.opCount }
+          : {}),
+        ...(typeof payload.converged === 'boolean' ? { converged: payload.converged } : {}),
+        ...(typeof payload.forMsgId === 'string' ? { forMsgId: payload.forMsgId } : {}),
       };
 
     case MESSAGE_TYPES.ERROR:

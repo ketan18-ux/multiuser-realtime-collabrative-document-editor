@@ -99,6 +99,38 @@ export class E2Storage {
      * @type {Map<string, object>} opKey -> record
      */
     this.memoryFallbackOps = new Map();
+    this.#memoryLimitNotified = false;
+  }
+
+  #memoryLimitNotified;
+
+  isMemoryBufferFull() {
+    return this.memoryFallbackOps.size >= this.maxMemoryFallbackOps;
+  }
+
+  getMemoryBufferStatus() {
+    return {
+      size: this.memoryFallbackOps.size,
+      max: this.maxMemoryFallbackOps,
+      full: this.isMemoryBufferFull(),
+    };
+  }
+
+  #updateMemoryBufferEvents(docId = null) {
+    const full = this.isMemoryBufferFull();
+    if (full && !this.#memoryLimitNotified) {
+      this.#memoryLimitNotified = true;
+      this.emitter?.emit(E2_EVENTS.MEMORY_LIMIT_REACHED, {
+        docId,
+        ...this.getMemoryBufferStatus(),
+      });
+    } else if (!full && this.#memoryLimitNotified) {
+      this.#memoryLimitNotified = false;
+      this.emitter?.emit(E2_EVENTS.MEMORY_LIMIT_CLEARED, {
+        docId,
+        ...this.getMemoryBufferStatus(),
+      });
+    }
   }
 
   async #db() {
@@ -239,6 +271,7 @@ export class E2Storage {
 
       // Remove from temporary memory fallback if it was there from an earlier error
       this.memoryFallbackOps.delete(opKey);
+      this.#updateMemoryBufferEvents(docId);
 
       this.emitter?.emit(E2_EVENTS.OPERATION_PERSISTED, {
         docId,
@@ -256,6 +289,26 @@ export class E2Storage {
           lifecycleState: QUEUE_STATES.CREATED,
           inMemoryFallback: true,
         });
+        this.#updateMemoryBufferEvents(docId);
+      } else {
+        this.#updateMemoryBufferEvents(docId);
+        const limitErr = new E2StorageError(
+          `In-memory fallback buffer limit reached (${this.maxMemoryFallbackOps} operations). Editing paused until storage recovers.`,
+          {
+            kind: 'memory_limit_exceeded',
+            cause: err,
+            recoverable: true,
+          },
+        );
+        this.emitter?.emit(E2_EVENTS.STORAGE_ERROR, {
+          docId,
+          opKey,
+          error: limitErr,
+          kind: limitErr.kind,
+          message: limitErr.message,
+          bufferedInMemory: false,
+        });
+        throw limitErr;
       }
       this.emitter?.emit(E2_EVENTS.STORAGE_ERROR, {
         docId,
@@ -346,10 +399,12 @@ export class E2Storage {
           record: rec,
         });
       }
+      this.#updateMemoryBufferEvents(docId);
 
       return { persistedCount, duplicateCount, records: finalRecords };
     } catch (err) {
       const classified = classifyStorageError(err);
+      let droppedByLimit = false;
       for (const rec of preparedRecords) {
         if (this.memoryFallbackOps.size < this.maxMemoryFallbackOps) {
           this.memoryFallbackOps.set(rec.opKey, {
@@ -357,7 +412,28 @@ export class E2Storage {
             lifecycleState: QUEUE_STATES.CREATED,
             inMemoryFallback: true,
           });
+        } else {
+          droppedByLimit = true;
         }
+      }
+      this.#updateMemoryBufferEvents(docId);
+      if (droppedByLimit) {
+        const limitErr = new E2StorageError(
+          `In-memory fallback buffer limit reached (${this.maxMemoryFallbackOps} operations). Editing paused until storage recovers.`,
+          {
+            kind: 'memory_limit_exceeded',
+            cause: err,
+            recoverable: true,
+          },
+        );
+        this.emitter?.emit(E2_EVENTS.STORAGE_ERROR, {
+          docId,
+          error: limitErr,
+          kind: limitErr.kind,
+          message: limitErr.message,
+          bufferedInMemory: false,
+        });
+        throw limitErr;
       }
       this.emitter?.emit(E2_EVENTS.STORAGE_ERROR, {
         docId,

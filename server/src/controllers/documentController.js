@@ -45,5 +45,11 @@ export function createDocumentController({ documentService }) {
       const members = await documentService.addMember(req.user.id, req.params.id, req.body || {});
       res.status(201).json({ members });
     },
+
+    /** GET /api/documents/:id/metrics */
+    async getMetrics(req, res) {
+      const result = await documentService.getMetrics(req.user.id, req.params.id);
+      res.json(result);
+    },
   };
 }

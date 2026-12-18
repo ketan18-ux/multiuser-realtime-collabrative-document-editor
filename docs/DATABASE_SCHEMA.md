@@ -131,3 +131,14 @@ erDiagram
 ### `schema_migrations`
 - **PK**: `version`
 - Tracks applied SQL migration filenames (`001_initial_schema`, `002_sync_engine_tables`).
+
+## Browser IndexedDB Schema (`collab-docs-store` v2)
+
+Managed client-side via `idb` in `client/src/storage/indexedDB.js` and `client/src/engines/e2/storage/e2Storage.js`:
+
+- `documents` (`keyPath: 'id'`, indexes: `ownerId`, `updatedAt`) — Cached document metadata & text snapshots for offline opening.
+- `preferences` (`keyPath: 'key'`) — User editor/theme settings.
+- `opLog` (`keyPath: 'opKey'`, index: `byDocId`) — Durable write-ahead log of E3 RGA operations with independent `status.local` and `status.cloud` states (`pending`, `sending`, `acknowledged`).
+- `syncState` (`keyPath: 'stateKey'`, index: `byDocId`) — Separate `local` and `cloud` server version vectors, `offlineSince` timestamp, and offline flag state (`none` / `extended` $\ge 12\text{ h}$ / `longterm` $\ge 24\text{ h}$).
+- `snapshots` (`keyPath: 'docId'`) — Materialized RGA snapshots and version vectors for fast offline recovery.
+- `metrics` (`autoIncrement`, index: `byDocId`) — Client-side KPI records before/alongside server `sync_metrics`.

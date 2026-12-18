@@ -9,8 +9,11 @@
  *    exposing sensitive fields (password hashes, session tokens).
  *  - Automatically cleans up empty rooms to prevent memory leaks.
  */
+export const DEFAULT_MAX_BUFFERED_BYTES = 1024 * 1024; // 1 MB slow-client buffer cap
+
 export class RoomManager {
-  constructor() {
+  constructor({ maxBufferedAmountBytes = DEFAULT_MAX_BUFFERED_BYTES } = {}) {
+    this.maxBufferedAmountBytes = maxBufferedAmountBytes;
     /**
      * docId -> Map<connectionId, { connectionId, ws, user: { id, name }, permission, joinedAt }>
      * @type {Map<string, Map<string, object>>}
@@ -163,6 +166,14 @@ export class RoomManager {
         continue;
       }
       if (entry.ws && entry.ws.readyState === 1) {
+        // Backpressure guard: skip paused/stalled sockets whose send queue exceeds the cap;
+        // they will reconcile via SYNC_REQ when their connection drains or reconnects.
+        if (
+          typeof entry.ws.bufferedAmount === 'number' &&
+          entry.ws.bufferedAmount > this.maxBufferedAmountBytes
+        ) {
+          continue;
+        }
         try {
           entry.ws.send(serializedMessage);
           sentCount += 1;

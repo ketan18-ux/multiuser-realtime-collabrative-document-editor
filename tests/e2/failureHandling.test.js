@@ -123,4 +123,46 @@ describe('E2 Storage Failure Handling (Tests 35–39)', () => {
     });
     expect(unavailableE2.storage.memoryFallbackOps.size).toBe(1);
   });
+
+  it('40. enforces maxMemoryFallbackOps cap, emits memoryLimitReached, and emits memoryLimitCleared after recovery flush', async () => {
+    let storageBroken = true;
+    const realDbProvider = getDb;
+    const e2 = new E2Engine({
+      userId: 'user-cap',
+      dbProvider: async () => {
+        if (storageBroken) {
+          throw new Error('IndexedDB unavailable');
+        }
+        return realDbProvider();
+      },
+    });
+    e2.storage.maxMemoryFallbackOps = 2;
+
+    const events = [];
+    e2.on(E2_EVENTS.MEMORY_LIMIT_REACHED, (evt) => events.push({ type: 'reached', evt }));
+    e2.on(E2_EVENTS.MEMORY_LIMIT_CLEARED, (evt) => events.push({ type: 'cleared', evt }));
+
+    const e3 = new RgaEngine({ docId: 'doc-cap', siteId: 'siteCap' });
+    const [op1, op2, op3] = e3.localInsert(0, 'ABC');
+
+    await expect(e2.persistOperation('doc-cap', op1)).rejects.toMatchObject({ kind: 'unavailable' });
+    expect(e2.getMemoryBufferStatus()).toEqual({ size: 1, max: 2, full: false });
+
+    await expect(e2.persistOperation('doc-cap', op2)).rejects.toMatchObject({ kind: 'unavailable' });
+    expect(e2.getMemoryBufferStatus()).toEqual({ size: 2, max: 2, full: true });
+    expect(events.some((e) => e.type === 'reached')).toBe(true);
+
+    // Next write exceeds cap -> throws memory_limit_exceeded without growing buffer past max
+    await expect(e2.persistOperation('doc-cap', op3)).rejects.toMatchObject({
+      kind: 'memory_limit_exceeded',
+    });
+    expect(e2.storage.memoryFallbackOps.size).toBe(2);
+
+    // Recover IndexedDB and flush -> clears fallback buffer and emits memoryLimitCleared
+    storageBroken = false;
+    const flushRes = await e2.flushMemoryFallback();
+    expect(flushRes.flushedCount).toBe(2);
+    expect(e2.getMemoryBufferStatus()).toEqual({ size: 0, max: 2, full: false });
+    expect(events.some((e) => e.type === 'cleared')).toBe(true);
+  });
 });
