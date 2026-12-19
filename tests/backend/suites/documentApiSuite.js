@@ -1,13 +1,15 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
-import { DOCUMENT_TITLE_MAX_LENGTH, DOCUMENT_CONTENT_MAX_LENGTH } from '@collab-editor/shared/constants';
+import {
+  DOCUMENT_TITLE_MAX_LENGTH,
+  DOCUMENT_CONTENT_MAX_LENGTH,
+} from '@collab-editor/shared/constants';
 import { RgaEngine } from '../../../server/src/engines/e3/rga/rgaEngine.js';
 import { registerAndLogin } from '../helpers.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Document API behaviour including ownership and permission checks. */
 export function describeDocumentApi(label, createContext) {
   describe(`Document API (${label})`, () => {
     let ctx;
@@ -68,15 +70,21 @@ export function describeDocumentApi(label, createContext) {
     });
 
     it('lists only the caller\u2019s documents, most recently modified first, with previews', async () => {
-      const first = await alice.agent.post('/api/documents').send({ title: 'Older', content: 'old text' });
+      const first = await alice.agent
+        .post('/api/documents')
+        .send({ title: 'Older', content: 'old text' });
       await sleep(5);
-      const second = await alice.agent.post('/api/documents').send({ title: 'Newer', content: 'new text' });
+      const second = await alice.agent
+        .post('/api/documents')
+        .send({ title: 'Newer', content: 'new text' });
       await bob.agent.post('/api/documents').send({ title: 'Bob private' });
 
       const response = await alice.agent.get('/api/documents');
       expect(response.status).toBe(200);
       const ids = response.body.documents.map((d) => d.id);
-      expect(ids.indexOf(second.body.document.id)).toBeLessThan(ids.indexOf(first.body.document.id));
+      expect(ids.indexOf(second.body.document.id)).toBeLessThan(
+        ids.indexOf(first.body.document.id),
+      );
       expect(response.body.documents.every((d) => d.ownerId === alice.user.id)).toBe(true);
       expect(response.body.documents.find((d) => d.title === 'Bob private')).toBeUndefined();
 
@@ -86,12 +94,19 @@ export function describeDocumentApi(label, createContext) {
     });
 
     it('searches titles and content case-insensitively and treats wildcards literally', async () => {
-      await alice.agent.post('/api/documents').send({ title: 'Quarterly Budget', content: 'numbers' });
-      await alice.agent.post('/api/documents').send({ title: 'Notes', content: 'Mention of BUDGET here' });
+      await alice.agent
+        .post('/api/documents')
+        .send({ title: 'Quarterly Budget', content: 'numbers' });
+      await alice.agent
+        .post('/api/documents')
+        .send({ title: 'Notes', content: 'Mention of BUDGET here' });
       await alice.agent.post('/api/documents').send({ title: '100% done', content: '' });
 
       const budget = await alice.agent.get('/api/documents').query({ search: 'budget' });
-      expect(budget.body.documents.map((d) => d.title).sort()).toEqual(['Notes', 'Quarterly Budget']);
+      expect(budget.body.documents.map((d) => d.title).sort()).toEqual([
+        'Notes',
+        'Quarterly Budget',
+      ]);
 
       const percent = await alice.agent.get('/api/documents').query({ search: '%' });
       expect(percent.body.documents.map((d) => d.title)).toEqual(['100% done']);
@@ -101,7 +116,8 @@ export function describeDocumentApi(label, createContext) {
     });
 
     it('PUT replaces title and content and bumps updatedAt', async () => {
-      const created = (await alice.agent.post('/api/documents').send({ title: 'Draft' })).body.document;
+      const created = (await alice.agent.post('/api/documents').send({ title: 'Draft' })).body
+        .document;
       await sleep(5);
       const response = await alice.agent
         .put(`/api/documents/${created.id}`)
@@ -111,20 +127,27 @@ export function describeDocumentApi(label, createContext) {
       expect(new Date(response.body.document.updatedAt) > new Date(created.updatedAt)).toBe(true);
       expect(response.body.document.createdAt).toBe(created.createdAt);
 
-      const missingField = await alice.agent.put(`/api/documents/${created.id}`).send({ title: 'Only title' });
+      const missingField = await alice.agent
+        .put(`/api/documents/${created.id}`)
+        .send({ title: 'Only title' });
       expect(missingField.status).toBe(400);
       expect(missingField.body.error.fields).toHaveProperty('content');
     });
 
     it('PATCH renames or saves content independently', async () => {
-      const created = (await alice.agent.post('/api/documents').send({ title: 'Rename me', content: 'keep' })).body
-        .document;
+      const created = (
+        await alice.agent.post('/api/documents').send({ title: 'Rename me', content: 'keep' })
+      ).body.document;
 
-      const renamed = await alice.agent.patch(`/api/documents/${created.id}`).send({ title: 'Renamed' });
+      const renamed = await alice.agent
+        .patch(`/api/documents/${created.id}`)
+        .send({ title: 'Renamed' });
       expect(renamed.status).toBe(200);
       expect(renamed.body.document).toMatchObject({ title: 'Renamed', content: 'keep' });
 
-      const saved = await alice.agent.patch(`/api/documents/${created.id}`).send({ content: 'changed' });
+      const saved = await alice.agent
+        .patch(`/api/documents/${created.id}`)
+        .send({ content: 'changed' });
       expect(saved.body.document).toMatchObject({ title: 'Renamed', content: 'changed' });
 
       const empty = await alice.agent.patch(`/api/documents/${created.id}`).send({});
@@ -151,7 +174,8 @@ export function describeDocumentApi(label, createContext) {
     });
 
     it('deletes documents', async () => {
-      const created = (await alice.agent.post('/api/documents').send({ title: 'Temporary' })).body.document;
+      const created = (await alice.agent.post('/api/documents').send({ title: 'Temporary' })).body
+        .document;
       const response = await alice.agent.delete(`/api/documents/${created.id}`);
       expect(response.status).toBe(204);
       expect((await alice.agent.get(`/api/documents/${created.id}`)).status).toBe(404);
@@ -164,8 +188,9 @@ export function describeDocumentApi(label, createContext) {
     });
 
     it('prevents users from reading, changing or deleting other users\u2019 documents', async () => {
-      const secret = (await alice.agent.post('/api/documents').send({ title: 'Secret', content: 'classified' })).body
-        .document;
+      const secret = (
+        await alice.agent.post('/api/documents').send({ title: 'Secret', content: 'classified' })
+      ).body.document;
       const url = `/api/documents/${secret.id}`;
 
       const responses = [
@@ -186,13 +211,23 @@ export function describeDocumentApi(label, createContext) {
     it('honours document_members permission_level (edit / view)', async () => {
       const carol = await registerAndLogin(ctx.app, { name: 'Carol Editor' });
       const dave = await registerAndLogin(ctx.app, { name: 'Dave Viewer' });
-      const shared = (await alice.agent.post('/api/documents').send({ title: 'Shared doc', content: 'v1' })).body
-        .document;
-      await ctx.db.members.add({ id: randomUUID(), documentId: shared.id, userId: carol.user.id, permissionLevel: 'edit' });
-      await ctx.db.members.add({ id: randomUUID(), documentId: shared.id, userId: dave.user.id, permissionLevel: 'view' });
+      const shared = (
+        await alice.agent.post('/api/documents').send({ title: 'Shared doc', content: 'v1' })
+      ).body.document;
+      await ctx.db.members.add({
+        id: randomUUID(),
+        documentId: shared.id,
+        userId: carol.user.id,
+        permissionLevel: 'edit',
+      });
+      await ctx.db.members.add({
+        id: randomUUID(),
+        documentId: shared.id,
+        userId: dave.user.id,
+        permissionLevel: 'view',
+      });
       const url = `/api/documents/${shared.id}`;
 
-      // Editor: list, read and edit, but not delete.
       const carolList = await carol.agent.get('/api/documents');
       expect(carolList.body.documents).toEqual([
         expect.objectContaining({ id: shared.id, permission: 'edit', ownerName: 'Alice Owner' }),
@@ -200,25 +235,23 @@ export function describeDocumentApi(label, createContext) {
       expect((await carol.agent.patch(url).send({ content: 'v2' })).status).toBe(200);
       expect((await carol.agent.delete(url)).status).toBe(403);
 
-      // Viewer: read only.
       const daveView = await dave.agent.get(url);
       expect(daveView.body.document).toMatchObject({ content: 'v2', permission: 'view' });
       expect((await dave.agent.patch(url).send({ content: 'v3' })).status).toBe(403);
       expect((await dave.agent.delete(url)).status).toBe(403);
 
-      // Owner can still delete.
       expect((await alice.agent.delete(url)).status).toBe(204);
     });
 
     it('merges concurrent words from different tabs via RGA ops on PUT instead of removing the first entered word', async () => {
-      const doc = (await alice.agent.post('/api/documents').send({ title: 'Multi-Tab Merge', content: '' })).body
-        .document;
+      const doc = (
+        await alice.agent.post('/api/documents').send({ title: 'Multi-Tab Merge', content: '' })
+      ).body.document;
       const url = `/api/documents/${doc.id}`;
 
       const tab1Rga = new RgaEngine({ docId: doc.id, siteId: 'siteTab1' });
       const tab2Rga = new RgaEngine({ docId: doc.id, siteId: 'siteTab2' });
 
-      // Tab 1 types "FirstWord " and saves
       tab1Rga.localInsert(0, 'FirstWord ');
       const save1 = await alice.agent.put(url).send({
         title: 'Multi-Tab Merge',
@@ -228,7 +261,6 @@ export function describeDocumentApi(label, createContext) {
       expect(save1.status).toBe(200);
       expect(save1.body.document.content).toBe('FirstWord ');
 
-      // Tab 2 (which has not seen Tab 1's word yet) types "SecondWord" at index 0 and saves
       tab2Rga.localInsert(0, 'SecondWord');
       const save2 = await alice.agent.put(url).send({
         title: 'Multi-Tab Merge',
@@ -237,14 +269,14 @@ export function describeDocumentApi(label, createContext) {
       });
       expect(save2.status).toBe(200);
 
-      // Both words must be preserved and merged deterministically by E3 RGA (never removing FirstWord!)
       expect(save2.body.document.content).toContain('FirstWord ');
       expect(save2.body.document.content).toContain('SecondWord');
     });
 
     it('exposes document sync_metrics and summary KPIs via GET /api/documents/:id/metrics', async () => {
-      const doc = (await alice.agent.post('/api/documents').send({ title: 'KPI Doc', content: 'Hello' })).body
-        .document;
+      const doc = (
+        await alice.agent.post('/api/documents').send({ title: 'KPI Doc', content: 'Hello' })
+      ).body.document;
       await ctx.db.metrics.record({
         id: randomUUID(),
         docId: doc.id,
@@ -268,8 +300,82 @@ export function describeDocumentApi(label, createContext) {
         meanPayloadRatio: 0.05,
       });
 
-      // Unauthorized user gets 404
       expect((await bob.agent.get(`/api/documents/${doc.id}/metrics`)).status).toBe(404);
+    });
+
+    it('manages collaborators (invite, update permission, remove) via members endpoints', async () => {
+      const doc = (
+        await alice.agent.post('/api/documents').send({ title: 'Shared Doc', content: 'Team' })
+      ).body.document;
+
+      const added = await alice.agent
+        .post(`/api/documents/${doc.id}/members`)
+        .send({ email: bob.user.email, permissionLevel: 'edit' });
+      expect(added.status).toBe(201);
+      const bobAfterAdd = added.body.members.find((m) => m.userId === bob.user.id);
+      expect(bobAfterAdd).toMatchObject({
+        userId: bob.user.id,
+        permissionLevel: 'edit',
+      });
+
+      const bobAttempt = await bob.agent
+        .patch(`/api/documents/${doc.id}/members/${bob.user.id}`)
+        .send({ permissionLevel: 'view' });
+      expect(bobAttempt.status).toBe(403);
+
+      const updated = await alice.agent
+        .patch(`/api/documents/${doc.id}/members/${bob.user.id}`)
+        .send({ permissionLevel: 'view' });
+      expect(updated.status).toBe(200);
+      const bobAfterUpdate = updated.body.members.find((m) => m.userId === bob.user.id);
+      expect(bobAfterUpdate.permissionLevel).toBe('view');
+
+      const bobWrite = await bob.agent
+        .patch(`/api/documents/${doc.id}`)
+        .send({ content: 'Blocked' });
+      expect(bobWrite.status).toBe(403);
+
+      const removed = await alice.agent.delete(`/api/documents/${doc.id}/members/${bob.user.id}`);
+      expect(removed.status).toBe(200);
+      expect(removed.body.members.find((m) => m.userId === bob.user.id)).toBeUndefined();
+
+      expect((await bob.agent.get(`/api/documents/${doc.id}`)).status).toBe(404);
+    });
+
+    it('creates, lists, and restores document snapshots', async () => {
+      const doc = (
+        await alice.agent
+          .post('/api/documents')
+          .send({ title: 'Snapshot Doc', content: 'Version 1' })
+      ).body.document;
+
+      const snap1Res = await alice.agent
+        .post(`/api/documents/${doc.id}/snapshots`)
+        .send({ label: 'Initial draft' });
+      expect(snap1Res.status).toBe(201);
+      expect(snap1Res.body.snapshot).toMatchObject({
+        documentId: doc.id,
+        title: 'Snapshot Doc',
+        content: 'Version 1',
+        label: 'Initial draft',
+      });
+
+      await alice.agent
+        .patch(`/api/documents/${doc.id}`)
+        .send({ title: 'Snapshot Doc v2', content: 'Version 2 overwritten' });
+
+      const listRes = await alice.agent.get(`/api/documents/${doc.id}/snapshots`);
+      expect(listRes.status).toBe(200);
+      expect(listRes.body.snapshots).toHaveLength(1);
+
+      const restored = await alice.agent.post(
+        `/api/documents/${doc.id}/snapshots/${snap1Res.body.snapshot.id}/restore`,
+      );
+      expect(restored.status).toBe(200);
+      expect(restored.body.document).toMatchObject({
+        title: 'Snapshot Doc',
+        content: 'Version 1',
+      });
     });
   });
 }

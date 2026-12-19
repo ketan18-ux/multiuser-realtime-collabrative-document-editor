@@ -5,10 +5,6 @@ import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { VALID_PASSWORD, uniqueEmail, registerAndLogin, getSessionCookie } from '../helpers.js';
 
-/**
- * Authentication API behaviour. Executed against SQLite (tests/backend) and
- * PostgreSQL (tests/integration) to prove both configurations work.
- */
 export function describeAuthApi(label, createContext) {
   describe(`Auth API (${label})`, () => {
     let ctx;
@@ -22,9 +18,11 @@ export function describeAuthApi(label, createContext) {
     describe('POST /api/auth/register', () => {
       it('creates a user, signs them in and never returns the password hash', async () => {
         const email = uniqueEmail('register');
-        const response = await request(ctx.app)
-          .post('/api/auth/register')
-          .send({ name: '  Ada   Lovelace ', email: email.toUpperCase(), password: VALID_PASSWORD });
+        const response = await request(ctx.app).post('/api/auth/register').send({
+          name: '  Ada   Lovelace ',
+          email: email.toUpperCase(),
+          password: VALID_PASSWORD,
+        });
 
         expect(response.status).toBe(201);
         expect(response.body.user).toMatchObject({ name: 'Ada Lovelace', email });
@@ -39,7 +37,9 @@ export function describeAuthApi(label, createContext) {
 
       it('stores a bcrypt hash instead of the plain-text password', async () => {
         const email = uniqueEmail('hash');
-        await request(ctx.app).post('/api/auth/register').send({ name: 'Hash Check', email, password: VALID_PASSWORD });
+        await request(ctx.app)
+          .post('/api/auth/register')
+          .send({ name: 'Hash Check', email, password: VALID_PASSWORD });
 
         const stored = await ctx.db.users.findByEmail(email, { includePasswordHash: true });
         expect(stored.passwordHash).not.toBe(VALID_PASSWORD);
@@ -49,7 +49,9 @@ export function describeAuthApi(label, createContext) {
 
       it('rejects duplicate emails case-insensitively', async () => {
         const email = uniqueEmail('dup');
-        await request(ctx.app).post('/api/auth/register').send({ name: 'First', email, password: VALID_PASSWORD });
+        await request(ctx.app)
+          .post('/api/auth/register')
+          .send({ name: 'First', email, password: VALID_PASSWORD });
         const response = await request(ctx.app)
           .post('/api/auth/register')
           .send({ name: 'Second', email: email.toUpperCase(), password: VALID_PASSWORD });
@@ -63,7 +65,11 @@ export function describeAuthApi(label, createContext) {
         const response = await request(ctx.app).post('/api/auth/register').send({});
         expect(response.status).toBe(400);
         expect(response.body.error.code).toBe('VALIDATION_ERROR');
-        expect(Object.keys(response.body.error.fields).sort()).toEqual(['email', 'name', 'password']);
+        expect(Object.keys(response.body.error.fields).sort()).toEqual([
+          'email',
+          'name',
+          'password',
+        ]);
       });
 
       it('rejects malformed emails and weak passwords', async () => {
@@ -88,11 +94,15 @@ export function describeAuthApi(label, createContext) {
       let email;
       beforeAll(async () => {
         email = uniqueEmail('login');
-        await request(ctx.app).post('/api/auth/register').send({ name: 'Login User', email, password: VALID_PASSWORD });
+        await request(ctx.app)
+          .post('/api/auth/register')
+          .send({ name: 'Login User', email, password: VALID_PASSWORD });
       });
 
       it('authenticates valid credentials with a browser-session cookie', async () => {
-        const response = await request(ctx.app).post('/api/auth/login').send({ email, password: VALID_PASSWORD });
+        const response = await request(ctx.app)
+          .post('/api/auth/login')
+          .send({ email, password: VALID_PASSWORD });
         expect(response.status).toBe(200);
         expect(response.body.user.email).toBe(email);
         expect(response.body.session.remember).toBe(false);
@@ -111,7 +121,9 @@ export function describeAuthApi(label, createContext) {
       });
 
       it('rejects a wrong password and an unknown email with the same error', async () => {
-        const wrongPassword = await request(ctx.app).post('/api/auth/login').send({ email, password: 'Wrong1Password' });
+        const wrongPassword = await request(ctx.app)
+          .post('/api/auth/login')
+          .send({ email, password: 'Wrong1Password' });
         const unknownEmail = await request(ctx.app)
           .post('/api/auth/login')
           .send({ email: uniqueEmail('nobody'), password: VALID_PASSWORD });
@@ -148,8 +160,12 @@ export function describeAuthApi(label, createContext) {
 
       it('logout clears the cookie and revokes the token server-side', async () => {
         const email = uniqueEmail('logout');
-        await request(ctx.app).post('/api/auth/register').send({ name: 'Logout', email, password: VALID_PASSWORD });
-        const login = await request(ctx.app).post('/api/auth/login').send({ email, password: VALID_PASSWORD });
+        await request(ctx.app)
+          .post('/api/auth/register')
+          .send({ name: 'Logout', email, password: VALID_PASSWORD });
+        const login = await request(ctx.app)
+          .post('/api/auth/login')
+          .send({ email, password: VALID_PASSWORD });
         const cookie = getSessionCookie(login).split(';')[0];
 
         expect((await request(ctx.app).get('/api/auth/me').set('Cookie', cookie)).status).toBe(200);
@@ -158,7 +174,6 @@ export function describeAuthApi(label, createContext) {
         expect(logout.status).toBe(204);
         expect(getSessionCookie(logout)).toMatch(/ce_session=;/);
 
-        // Re-using the old token after logout must fail even though the JWT has not expired.
         const reuse = await request(ctx.app).get('/api/auth/me').set('Cookie', cookie);
         expect(reuse.status).toBe(401);
         expect(reuse.body.error.code).toBe('SESSION_EXPIRED');
@@ -195,7 +210,9 @@ export function describeAuthApi(label, createContext) {
           ['unknown session', unknownSession, 'SESSION_EXPIRED'],
         ];
         for (const [, token, code] of cases) {
-          const response = await request(ctx.app).get('/api/auth/me').set('Cookie', `ce_session=${token}`);
+          const response = await request(ctx.app)
+            .get('/api/auth/me')
+            .set('Cookie', `ce_session=${token}`);
           expect(response.status).toBe(401);
           expect(response.body.error.code).toBe(code);
         }
@@ -203,13 +220,19 @@ export function describeAuthApi(label, createContext) {
 
       it('exposes reusable token verification for non-HTTP transports', async () => {
         const email = uniqueEmail('ws');
-        await request(ctx.app).post('/api/auth/register').send({ name: 'Socket', email, password: VALID_PASSWORD });
-        const login = await request(ctx.app).post('/api/auth/login').send({ email, password: VALID_PASSWORD });
+        await request(ctx.app)
+          .post('/api/auth/register')
+          .send({ name: 'Socket', email, password: VALID_PASSWORD });
+        const login = await request(ctx.app)
+          .post('/api/auth/login')
+          .send({ email, password: VALID_PASSWORD });
         const cookieHeader = `theme=dark; ${getSessionCookie(login).split(';')[0]}`;
 
         const { user } = await ctx.app.locals.services.auth.authenticateCookieHeader(cookieHeader);
         expect(user.email).toBe(email);
-        await expect(ctx.app.locals.services.auth.authenticateCookieHeader('theme=dark')).rejects.toMatchObject({
+        await expect(
+          ctx.app.locals.services.auth.authenticateCookieHeader('theme=dark'),
+        ).rejects.toMatchObject({
           status: 401,
         });
       });

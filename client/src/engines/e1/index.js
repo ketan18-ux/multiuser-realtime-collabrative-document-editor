@@ -1,8 +1,4 @@
-export {
-  E1Engine,
-  E1_EVENTS,
-  MAX_CLASSIFICATION_LOG_SIZE,
-} from './e1Engine.js';
+export { E1Engine, E1_EVENTS, MAX_CLASSIFICATION_LOG_SIZE } from './e1Engine.js';
 export {
   NETWORK_THRESHOLDS,
   NETWORK_QUALITY,

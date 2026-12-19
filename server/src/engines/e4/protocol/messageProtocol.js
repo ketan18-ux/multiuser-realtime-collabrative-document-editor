@@ -4,7 +4,7 @@ import {
 } from '../../e3/operations/operationValidator.js';
 
 export const PROTOCOL_VERSION = 1;
-export const MAX_WS_MESSAGE_BYTES = 128 * 1024; // 128 KB max frame size
+export const MAX_WS_MESSAGE_BYTES = 128 * 1024;
 
 export const MESSAGE_TYPES = Object.freeze({
   JOIN_DOCUMENT: 'JOIN_DOCUMENT',
@@ -50,9 +50,6 @@ export function generateMessageId(prefix = 'msg') {
 
 const utf8Encoder = new TextEncoder();
 
-/**
- * Validates and constructs a versioned E4 protocol envelope.
- */
 export function createEnvelope(
   type,
   { docId = null, msgId = generateMessageId(), payload = {}, v = PROTOCOL_VERSION } = {},
@@ -65,11 +62,9 @@ export function createEnvelope(
     );
   }
   if (!Object.values(MESSAGE_TYPES).includes(type)) {
-    throw new ProtocolError(
-      WS_ERROR_CODES.INVALID_MESSAGE,
-      `Unsupported message type "${type}".`,
-      { forMsgId: msgId },
-    );
+    throw new ProtocolError(WS_ERROR_CODES.INVALID_MESSAGE, `Unsupported message type "${type}".`, {
+      forMsgId: msgId,
+    });
   }
   if (typeof msgId !== 'string' || msgId.trim().length === 0 || msgId.length > 128) {
     throw new ProtocolError(
@@ -186,7 +181,9 @@ function validatePayloadByType(type, payload, msgId) {
         siteId: payload.siteId || normalizedOps[0].id.site,
         ops: normalizedOps,
         ...(typeof payload.text === 'string' ? { text: payload.text } : {}),
-        ...(payload.serverVV ? { serverVV: validateVersionVectorObject(payload.serverVV, msgId) } : {}),
+        ...(payload.serverVV
+          ? { serverVV: validateVersionVectorObject(payload.serverVV, msgId) }
+          : {}),
       };
     }
 
@@ -270,17 +267,30 @@ function validatePayloadByType(type, payload, msgId) {
         status: payload.status || 'connected',
         permission: payload.permission || null,
         serverId: payload.serverId || 'local',
-        ...(payload.serverVV ? { serverVV: validateVersionVectorObject(payload.serverVV, msgId) } : {}),
+        ...(payload.serverVV
+          ? { serverVV: validateVersionVectorObject(payload.serverVV, msgId) }
+          : {}),
         ...(Array.isArray(payload.collaborators) ? { collaborators: payload.collaborators } : {}),
       };
 
-    case MESSAGE_TYPES.PRESENCE:
+    case MESSAGE_TYPES.PRESENCE: {
+      const cursor =
+        payload.cursor &&
+        typeof payload.cursor === 'object' &&
+        Number.isInteger(payload.cursor.anchor) &&
+        payload.cursor.anchor >= 0 &&
+        Number.isInteger(payload.cursor.head) &&
+        payload.cursor.head >= 0
+          ? { anchor: payload.cursor.anchor, head: payload.cursor.head }
+          : null;
       return {
         userId: payload.userId || null,
         displayName: payload.displayName || null,
         status: payload.status || 'online',
+        ...(cursor ? { cursor } : {}),
         collaborators: Array.isArray(payload.collaborators) ? payload.collaborators : [],
       };
+    }
 
     case MESSAGE_TYPES.PING:
     case MESSAGE_TYPES.PONG:
@@ -293,9 +303,6 @@ function validatePayloadByType(type, payload, msgId) {
   }
 }
 
-/**
- * Serializes and validates an E4 protocol message envelope.
- */
 export function encodeMessage(type, options = {}) {
   const envelope = createEnvelope(type, options);
   const serialized = JSON.stringify(envelope);
@@ -310,9 +317,6 @@ export function encodeMessage(type, options = {}) {
   return serialized;
 }
 
-/**
- * Parses and validates an incoming raw WebSocket frame (string, Buffer, or object).
- */
 export function decodeMessage(rawFrame, { maxBytes = MAX_WS_MESSAGE_BYTES } = {}) {
   let rawString = rawFrame;
   if (typeof Buffer !== 'undefined' && Buffer.isBuffer(rawFrame)) {

@@ -10,10 +10,6 @@ import { E2Engine } from '../../client/src/engines/e2/index.js';
 import { E4ClientEngine, E4_EVENTS } from '../../client/src/engines/e4/index.js';
 import { DB_VERSION, upgradeSchema } from '../../client/src/storage/indexedDB.js';
 
-/**
- * Each simulated browser gets its own IndexedDB database (as real browsers do),
- * so two clients in one test process never share an operation queue.
- */
 function isolatedDbProvider(name) {
   let promise = null;
   return () => {
@@ -56,7 +52,6 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
   let cloudWsUrl;
 
   beforeEach(async () => {
-    // Start Local Server (SQLite instance 1)
     localCtx = await createTestContext();
     localHttp = http.createServer(localCtx.app);
     localWsServer = createCollaborationWsServer({
@@ -67,7 +62,6 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
     await new Promise((resolve) => localHttp.listen(0, '127.0.0.1', resolve));
     localWsUrl = `ws://127.0.0.1:${localHttp.address().port}/ws`;
 
-    // Start Cloud Server (independent SQLite instance 2 sharing JWT secret)
     cloudCtx = await createTestContext({
       auth: localCtx.config.auth,
     });
@@ -95,13 +89,16 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
     const bob = await registerAndLogin(localCtx.app, { name: 'Bob' });
 
     const aliceCookie = getSessionCookie(
-      await alice.agent.post('/api/auth/login').send({ email: alice.email, password: alice.password }),
+      await alice.agent
+        .post('/api/auth/login')
+        .send({ email: alice.email, password: alice.password }),
     ).split(';')[0];
     const bobCookie = getSessionCookie(
       await bob.agent.post('/api/auth/login').send({ email: bob.email, password: bob.password }),
     ).split(';')[0];
 
-    const doc = (await alice.agent.post('/api/documents').send({ title: 'Live Collab' })).body.document;
+    const doc = (await alice.agent.post('/api/documents').send({ title: 'Live Collab' })).body
+      .document;
     await localCtx.db.members.add({
       id: randomUUID(),
       documentId: doc.id,
@@ -147,14 +144,12 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
       bobEditorText = evt.text;
     });
 
-    // Connect both Alice and Bob and wait for initial SYNC_COMPLETED
     const aliceSynced = waitForEvent(e4Alice, E4_EVENTS.SYNC_COMPLETED);
     const bobSynced = waitForEvent(e4Bob, E4_EVENTS.SYNC_COMPLETED);
     await e4Alice.connect();
     await e4Bob.connect();
     await Promise.all([aliceSynced, bobSynced]);
 
-    // 34, 35, 36. Alice types "Hello World" -> transmitted -> broadcast to Bob -> applied via E3
     const bobReceivedFirst = waitForEvent(
       e4Bob,
       E4_EVENTS.REMOTE_OPERATIONS_APPLIED,
@@ -165,7 +160,6 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
     expect(bobEditorText).toBe('Hello World');
     expect(e3Bob.getText()).toBe('Hello World');
 
-    // 38 & 40. Concurrent edits: Alice inserts "Dear " at index 6, Bob appends "!" at index 11
     const aliceSeesBob = waitForEvent(
       e4Alice,
       E4_EVENTS.REMOTE_OPERATIONS_APPLIED,
@@ -177,10 +171,7 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
       () => e3Bob.getText() === 'Hello Dear World!',
     );
 
-    await Promise.all([
-      e4Alice.handleLocalInsert(6, 'Dear '),
-      e4Bob.handleLocalInsert(11, '!'),
-    ]);
+    await Promise.all([e4Alice.handleLocalInsert(6, 'Dear '), e4Bob.handleLocalInsert(11, '!')]);
 
     await Promise.all([aliceSeesBob, bobSeesAlice]);
 
@@ -189,7 +180,6 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
     expect(aliceEditorText).toBe('Hello Dear World!');
     expect(bobEditorText).toBe('Hello Dear World!');
 
-    // Explicitly verify convergence via E4 DIGEST frame against the server's E3 Document Store
     const aliceDigestVerified = waitForEvent(e4Alice, E4_EVENTS.CONVERGENCE_VERIFIED);
     expect(e4Alice.verifyConvergence()).toBe(true);
     const digestEvt = await aliceDigestVerified;
@@ -203,12 +193,14 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
   it('41–47. performs initial synchronization, preserves local unsynchronized edits without snapshot overwrite, and reconciles across Local and Cloud servers on endpoint switch', async () => {
     const alice = await registerAndLogin(localCtx.app, { name: 'Alice Hybrid' });
     const aliceCookie = getSessionCookie(
-      await alice.agent.post('/api/auth/login').send({ email: alice.email, password: alice.password }),
+      await alice.agent
+        .post('/api/auth/login')
+        .send({ email: alice.email, password: alice.password }),
     ).split(';')[0];
 
-    const doc = (await alice.agent.post('/api/documents').send({ title: 'Hybrid Doc' })).body.document;
+    const doc = (await alice.agent.post('/api/documents').send({ title: 'Hybrid Doc' })).body
+      .document;
 
-    // Seed the same user, session, and document ID on the Cloud server (simulating an independent cloud DB)
     const localUserRow = await localCtx.db.users.findByEmail(alice.email, {
       includePasswordHash: true,
     });
@@ -218,7 +210,8 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
       email: localUserRow.email,
       passwordHash: localUserRow.passwordHash,
     });
-    const { session } = await localCtx.app.locals.services.auth.authenticateCookieHeader(aliceCookie);
+    const { session } =
+      await localCtx.app.locals.services.auth.authenticateCookieHeader(aliceCookie);
     await cloudCtx.db.sessions.create({
       id: session.id,
       userId: session.userId,
@@ -231,7 +224,6 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
       content: '',
     });
 
-    // Pre-populate Local Server with "ServerPrefix " from another collaborator ('sitePeer')
     const peerEngine = new RgaEngine({ docId: doc.id, siteId: 'sitePeer' });
     const peerOps = peerEngine.localInsert(0, 'ServerPrefix ');
     await localWsServer.e3Store.applyAndPersistDelta(
@@ -240,7 +232,6 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
       { userId: alice.user.id, server: 'local' },
     );
 
-    // 45 & 46. Client creates local offline edits ("LocalEdit") BEFORE connecting to the server
     const clientE3 = new RgaEngine({ docId: doc.id, siteId: 'siteClient' });
     const clientE2 = new E2Engine({ userId: alice.user.id });
     const offlineOps = clientE3.localInsert(0, 'LocalEdit');
@@ -256,7 +247,6 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
       wsFactory: (url) => new WebSocket(url, { headers: { Cookie: aliceCookie } }),
     });
 
-    // Connect to Local Server -> SYNC_REQ merges "ServerPrefix " with "LocalEdit" AND drains "LocalEdit" to Local Server!
     const localAcked = waitForEvent(
       clientE4,
       E4_EVENTS.ACK_RECEIVED,
@@ -265,15 +255,11 @@ describe('E4 Multi-Client Real-Time Collaboration, Remote Operations & Sync (Tes
     await clientE4.connect();
     await localAcked;
 
-    // Both client and Local Server now have all 22 operations (13 from sitePeer + 9 from siteClient)
     expect(clientE3.getText()).toContain('ServerPrefix ');
     expect(clientE3.getText()).toContain('LocalEdit');
     const localReconstructed = await localWsServer.e3Store.reconstructDocument(doc.id);
     expect(localReconstructed.text).toBe(clientE3.getText());
 
-    // Meanwhile, Cloud Server still has 0 operations!
-    // 47. Switch endpoint from Local to Cloud -> E4 connects to Cloud, sees Cloud VV is empty,
-    // and drains all 22 operations (which are still pending for 'cloud' in E2!) to Cloud Server!
     const cloudAcked = waitForEvent(
       clientE4,
       E4_EVENTS.ACK_RECEIVED,

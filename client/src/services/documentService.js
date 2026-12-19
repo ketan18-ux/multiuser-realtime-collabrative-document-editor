@@ -7,11 +7,6 @@ import {
   removeCachedDocument,
 } from '../storage/indexedDB.js';
 
-/**
- * Document persistence service.
- * UI components call this service instead of fetching or touching IndexedDB directly,
- * preparing a clean seam for E1 (adaptive sync) and E2 (offline queue).
- */
 export const documentService = {
   async list({ search = '', userId = null, signal } = {}) {
     const params = new URLSearchParams();
@@ -103,5 +98,52 @@ export const documentService = {
       body: { email, permissionLevel },
     });
     return data?.members ?? [];
+  },
+
+  async updateMemberPermission(id, userId, permissionLevel) {
+    const data = await apiRequest(
+      `/api/documents/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`,
+      {
+        method: 'PATCH',
+        body: { permissionLevel },
+      },
+    );
+    return data?.members ?? [];
+  },
+
+  async removeMember(id, userId) {
+    const data = await apiRequest(
+      `/api/documents/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`,
+      {
+        method: 'DELETE',
+      },
+    );
+    return data?.members ?? [];
+  },
+
+  async listSnapshots(id) {
+    const data = await apiRequest(`/api/documents/${encodeURIComponent(id)}/snapshots`);
+    return data?.snapshots ?? [];
+  },
+
+  async createSnapshot(id, { label = null } = {}) {
+    const data = await apiRequest(`/api/documents/${encodeURIComponent(id)}/snapshots`, {
+      method: 'POST',
+      body: { label },
+    });
+    return data?.snapshot ?? null;
+  },
+
+  async restoreSnapshot(id, snapshotId) {
+    const data = await apiRequest(
+      `/api/documents/${encodeURIComponent(id)}/snapshots/${encodeURIComponent(snapshotId)}/restore`,
+      {
+        method: 'POST',
+      },
+    );
+    if (data?.document) {
+      await cacheDocument(data.document).catch(() => {});
+    }
+    return data.document;
   },
 };

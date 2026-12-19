@@ -45,7 +45,6 @@ describe('E1 Network Classification & Three-Sample Sliding Window (Tests 1–9)'
     await e1.recordSample('local', { ok: false, timedOut: true });
     expect(e1.getStatus().classification).toBe(NETWORK_QUALITY.GOOD);
 
-    // 3rd consecutive timeout triggers immediate Offline classification
     await e1.recordSample('local', { ok: false, timedOut: true });
     expect(e1.getStatus().classification).toBe(NETWORK_QUALITY.OFFLINE);
     expect(e1.getStatus().mode).toBe(SYNC_MODES.QUEUE);
@@ -59,13 +58,12 @@ describe('E1 Network Classification & Three-Sample Sliding Window (Tests 1–9)'
   });
 
   it('8. resolves conflicting RTT and throughput conditions using worst-metric precedence', () => {
-    // Fast RTT (Good) but weak throughput (Low) -> Low
     expect(classifySample(40, 0.3)).toBe(NETWORK_QUALITY.LOW);
-    // Fast RTT (Good) but unusable throughput (< 0.1 Mbps) -> Offline
+
     expect(classifySample(40, 0.05)).toBe(NETWORK_QUALITY.OFFLINE);
-    // High throughput (Good) but slow RTT (Low) -> Low
+
     expect(classifySample(800, 25.0)).toBe(NETWORK_QUALITY.LOW);
-    // High throughput (Good) but extreme RTT (> 2000 ms) -> Offline
+
     expect(classifySample(2100, 25.0)).toBe(NETWORK_QUALITY.OFFLINE);
   });
 
@@ -77,7 +75,6 @@ describe('E1 Network Classification & Three-Sample Sliding Window (Tests 1–9)'
     window.addSample({ rttMs: 150, downlinkMbps: 6.0, measuredAt: 3000 });
     expect(window.size).toBe(3);
 
-    // Adding a 4th sample evicts the first sample (rttMs: 50)
     window.addSample({ rttMs: 300, downlinkMbps: 4.0, measuredAt: 4000 });
     expect(window.size).toBe(3);
 

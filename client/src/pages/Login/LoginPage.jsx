@@ -80,7 +80,7 @@ export function LoginPage() {
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="ada@company.com"
+              placeholder="Enter your email"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);

@@ -10,7 +10,12 @@ import { getDb } from '../../client/src/storage/indexedDB.js';
 import { E1Engine, NETWORK_QUALITY, SYNC_MODES } from '../../client/src/engines/e1/index.js';
 import { E2Engine } from '../../client/src/engines/e2/index.js';
 import { RgaEngine } from '../../server/src/engines/e3/index.js';
-import { E4ClientEngine, MESSAGE_TYPES, encodeMessage, decodeMessage } from '../../client/src/engines/e4/index.js';
+import {
+  E4ClientEngine,
+  MESSAGE_TYPES,
+  encodeMessage,
+  decodeMessage,
+} from '../../client/src/engines/e4/index.js';
 
 function renderFullApp(initialRoute) {
   return render(
@@ -67,7 +72,11 @@ describe('End-to-End Frontend Editor <-> E1/E2/E3/E4 Pipeline & Offline Recovery
       const method = init.method || 'GET';
 
       if (path.includes('/api/health')) {
-        return jsonResponse(200, { status: 'ok', database: 'sqlite', time: new Date().toISOString() });
+        return jsonResponse(200, {
+          status: 'ok',
+          database: 'sqlite',
+          time: new Date().toISOString(),
+        });
       }
       if (path.includes('/api/blob')) {
         return new Response(new Uint8Array(20480), { status: 200 });
@@ -95,13 +104,11 @@ describe('End-to-End Frontend Editor <-> E1/E2/E3/E4 Pipeline & Offline Recovery
       return jsonResponse(404, { error: { code: 'NOT_FOUND', message: 'Not found' } });
     });
 
-    // --- 1. Open document while ONLINE ---
     const firstRender = renderFullApp(`/documents/${docId}`);
 
     const titleInput = await screen.findByLabelText(/document title/i);
     expect(titleInput).toHaveValue('Hybrid Architecture Notes');
 
-    // Verify E1 automatic probing runs and updates real network status in UI, and active users bar shows usernames
     await waitFor(() => {
       const netStatus = screen.getByTestId('e1-network-status');
       expect(netStatus).toHaveTextContent(/Network: Good/i);
@@ -112,19 +119,16 @@ describe('End-to-End Frontend Editor <-> E1/E2/E3/E4 Pipeline & Offline Recovery
       expect(usersList).toHaveTextContent(/\(You\)/i);
     });
 
-    // Trigger a local edit in CodeMirror via the formatting toolbar ("H1" prefixes line with "# ")
     await user.click(screen.getByTitle('Heading 1'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('char-count')).toHaveTextContent('9 characters'); // "# Phase 1"
+      expect(screen.getByTestId('char-count')).toHaveTextContent('9 characters');
     });
 
-    // Confirm E3 generated operations and E2 persisted them in IndexedDB opLog
     const db = await getDb();
     let opLogRecords = await db.getAllFromIndex('opLog', 'byDocId', docId);
-    expect(opLogRecords.length).toBeGreaterThanOrEqual(9); // 7 seed ops + 2 new ops ('#', ' ')
+    expect(opLogRecords.length).toBeGreaterThanOrEqual(9);
 
-    // --- 2. Disconnect from the internet (OFFLINE EDITING) ---
     isNetworkOnline = false;
     await act(async () => {
       window.dispatchEvent(new Event('offline'));
@@ -137,46 +141,39 @@ describe('End-to-End Frontend Editor <-> E1/E2/E3/E4 Pipeline & Offline Recovery
       expect(netStatus).toHaveTextContent(/Endpoint: none/i);
     });
 
-    // Edit while offline: click Quote toolbar button (prefixes line with "> ")
     await user.click(screen.getByTitle('Quote'));
     await waitFor(() => {
-      expect(screen.getByTestId('char-count')).toHaveTextContent('11 characters'); // "> # Phase 1"
+      expect(screen.getByTestId('char-count')).toHaveTextContent('11 characters');
     });
 
-    // Click Save while offline -> saves locally in IndexedDB with "Saved locally (offline)" status
     await user.click(screen.getByRole('button', { name: /^save$/i }));
     await waitFor(() => {
       expect(screen.getByTestId('save-status')).toHaveTextContent(/saved locally \(offline\)/i);
     });
 
-    // Verify pending operations are queued in E2
     await waitFor(() => {
       expect(screen.getByTestId('e2-pending-count')).not.toHaveTextContent('Pending ops: 0');
     });
 
     opLogRecords = await db.getAllFromIndex('opLog', 'byDocId', docId);
-    expect(opLogRecords.length).toBe(11); // 7 seed + 2 ('# ') + 2 ('> ')
+    expect(opLogRecords.length).toBe(11);
 
-    // --- 3. Reload / Reopen application while STILL OFFLINE ---
     firstRender.unmount();
 
     const secondRender = renderFullApp(`/documents/${docId}`);
 
-    // AuthContext restores user from IndexedDB and EditorPage recovers document + E2 opLog into E3!
     const recoveredTitle = await screen.findByLabelText(/document title/i);
     expect(recoveredTitle).toHaveValue('Hybrid Architecture Notes');
     await waitFor(() => {
-      expect(screen.getByTestId('char-count')).toHaveTextContent('11 characters'); // "> # Phase 1"
+      expect(screen.getByTestId('char-count')).toHaveTextContent('11 characters');
       expect(screen.getByTestId('save-status')).toHaveTextContent(/saved locally \(offline\)/i);
     });
 
-    // --- 4. Reconnect to the network ---
     isNetworkOnline = true;
     await act(async () => {
       window.dispatchEvent(new Event('online'));
     });
 
-    // E1 detects recovery -> transitions back to Good -> EditorPage syncs snapshot to server -> Pending ops resets to 0
     await waitFor(() => {
       expect(screen.getByTestId('e1-network-status')).toHaveTextContent(/Network: Good/i);
       expect(screen.getByTestId('save-status')).toHaveTextContent(/^Saved$/i);
@@ -202,7 +199,7 @@ describe('End-to-End Frontend Editor <-> E1/E2/E3/E4 Pipeline & Offline Recovery
 
     const fakeWs = {
       readyState: 1,
-       listeners: {},
+      listeners: {},
       addEventListener(evt, fn) {
         this.listeners[evt] = fn;
       },
@@ -233,22 +230,20 @@ describe('End-to-End Frontend Editor <-> E1/E2/E3/E4 Pipeline & Offline Recovery
 
     await e4.connect();
     fakeWs.listeners.open();
-    // Simulate server confirming room join
+
     await fakeWs.listeners.message({
       data: encodeMessage(MESSAGE_TYPES.CONNECTION_STATUS, {
         docId: docKey,
         payload: { status: 'joined', permission: 'owner', serverId: 'local', serverVV: {} },
       }),
     });
-    sentFrames.length = 0; // clear initial JOIN + SYNC_REQ frames
+    sentFrames.length = 0;
 
-    // 1. GOOD mode (Full Real-Time): every single edit transmits a DELTA frame immediately
     await e4.handleLocalInsert(0, 'A');
     expect(sentFrames).toHaveLength(1);
     expect(sentFrames[0].type).toBe(MESSAGE_TYPES.DELTA);
     expect(sentFrames[0].payload.ops).toHaveLength(1);
 
-    // Acknowledge 'A' and wait for async ACK processing to complete
     const ackedPromise = new Promise((resolve) => {
       const unsub = e4.on('ackReceived', () => {
         unsub();
@@ -270,7 +265,6 @@ describe('End-to-End Frontend Editor <-> E1/E2/E3/E4 Pipeline & Offline Recovery
     await ackedPromise;
     sentFrames.length = 0;
 
-    // 2. LOW mode (Delta Sync): rapid edits are coalesced into a single batched DELTA frame
     await e1.recordSample('local', { rttMs: 450, downlinkMbps: 0.5 });
     await e1.recordSample('local', { rttMs: 460, downlinkMbps: 0.5 });
     expect(e1.getStatus().mode).toBe(SYNC_MODES.DELTA);
@@ -279,25 +273,22 @@ describe('End-to-End Frontend Editor <-> E1/E2/E3/E4 Pipeline & Offline Recovery
     await e4.handleLocalInsert(2, 'C');
     await e4.handleLocalInsert(3, 'D');
 
-    // Before coalesce window fires: 0 frames sent on wire, 3 ops safely persisted in E2
     expect(sentFrames).toHaveLength(0);
     expect(await e2.getPendingCount(docKey, 'local')).toBe(3);
     expect(coalesceCallback).toBeTypeOf('function');
 
-    // Coalesce timer fires -> all 3 operations are transmitted together in 1 single DELTA frame!
     await coalesceCallback();
     expect(sentFrames).toHaveLength(1);
     expect(sentFrames[0].type).toBe(MESSAGE_TYPES.DELTA);
     expect(sentFrames[0].payload.ops.map((o) => o.ch)).toEqual(['B', 'C', 'D']);
 
-    // 3. OFFLINE mode (Local Queue Only): zero frames sent; operations queued in E2
     sentFrames.length = 0;
     await e1.handleBrowserOfflineEvent();
     expect(e1.getStatus().mode).toBe(SYNC_MODES.QUEUE);
 
     await e4.handleLocalInsert(4, 'E');
     expect(sentFrames).toHaveLength(0);
-    expect(await e2.getPendingCount(docKey, 'local')).toBe(4); // B, C, D (unacked) + E
+    expect(await e2.getPendingCount(docKey, 'local')).toBe(4);
 
     await e4.shutdown();
   });

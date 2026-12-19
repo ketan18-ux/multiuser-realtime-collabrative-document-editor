@@ -3,10 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseConflictError } from '../../../server/src/database/databaseUtils.js';
 import { assertDatabaseInterface } from '../../../server/src/database/database.js';
 
-/**
- * Contract tests for the common database interface. Every adapter must pass
- * the same suite, which guarantees identical behaviour for SQLite and PostgreSQL.
- */
 export function describeAdapterContract(label, createDb) {
   describe(`Database adapter contract (${label})`, () => {
     let db;
@@ -42,7 +38,9 @@ export function describeAdapterContract(label, createDb) {
       expect(new Date(user.createdAt).toISOString()).toBe(user.createdAt);
       expect(await db.users.findById(user.id)).toEqual(user);
 
-      const byEmail = await db.users.findByEmail(user.email.toUpperCase(), { includePasswordHash: true });
+      const byEmail = await db.users.findByEmail(user.email.toUpperCase(), {
+        includePasswordHash: true,
+      });
       expect(byEmail.id).toBe(user.id);
       expect(byEmail.passwordHash).toMatch(/^\$2a\$/);
       expect(await db.users.findByEmail('missing@example.com')).toBeNull();
@@ -51,7 +49,9 @@ export function describeAdapterContract(label, createDb) {
 
     it('enforces unique emails with a driver-neutral conflict error', async () => {
       const user = await makeUser();
-      await expect(makeUser({ email: user.email.toUpperCase() })).rejects.toBeInstanceOf(DatabaseConflictError);
+      await expect(makeUser({ email: user.email.toUpperCase() })).rejects.toBeInstanceOf(
+        DatabaseConflictError,
+      );
     });
 
     it('updates user names', async () => {
@@ -66,8 +66,16 @@ export function describeAdapterContract(label, createDb) {
       const user = await makeUser();
       const future = new Date(Date.now() + 60_000).toISOString();
       const past = new Date(Date.now() - 60_000).toISOString();
-      const active = await db.sessions.create({ id: randomUUID(), userId: user.id, expiresAt: future });
-      const expired = await db.sessions.create({ id: randomUUID(), userId: user.id, expiresAt: past });
+      const active = await db.sessions.create({
+        id: randomUUID(),
+        userId: user.id,
+        expiresAt: future,
+      });
+      const expired = await db.sessions.create({
+        id: randomUUID(),
+        userId: user.id,
+        expiresAt: past,
+      });
 
       expect(active).toMatchObject({ userId: user.id, expiresAt: future, revokedAt: null });
       expect(await db.sessions.revoke(active.id)).toBe(true);
@@ -80,8 +88,18 @@ export function describeAdapterContract(label, createDb) {
 
     it('performs document CRUD with ownership metadata', async () => {
       const owner = await makeUser({ name: 'Doc Owner' });
-      const doc = await db.documents.create({ id: randomUUID(), ownerId: owner.id, title: 'Hello', content: 'World' });
-      expect(doc).toMatchObject({ ownerId: owner.id, ownerName: 'Doc Owner', permission: 'owner', content: 'World' });
+      const doc = await db.documents.create({
+        id: randomUUID(),
+        ownerId: owner.id,
+        title: 'Hello',
+        content: 'World',
+      });
+      expect(doc).toMatchObject({
+        ownerId: owner.id,
+        ownerName: 'Doc Owner',
+        permission: 'owner',
+        content: 'World',
+      });
 
       const updated = await db.documents.update(doc.id, { title: 'Hello 2' }, { userId: owner.id });
       expect(updated).toMatchObject({ title: 'Hello 2', content: 'World' });
@@ -98,7 +116,11 @@ export function describeAdapterContract(label, createDb) {
     it('returns a null permission for users without access', async () => {
       const owner = await makeUser();
       const stranger = await makeUser();
-      const doc = await db.documents.create({ id: randomUUID(), ownerId: owner.id, title: 'Private' });
+      const doc = await db.documents.create({
+        id: randomUUID(),
+        ownerId: owner.id,
+        title: 'Private',
+      });
       const seen = await db.documents.findByIdForUser(doc.id, stranger.id);
       expect(seen.permission ?? null).toBeNull();
       expect(await db.documents.listForUser(stranger.id)).toEqual([]);
@@ -109,39 +131,66 @@ export function describeAdapterContract(label, createDb) {
       for (const title of ['50% off', '50 items', 'under_score', 'underXscore']) {
         await db.documents.create({ id: randomUUID(), ownerId: owner.id, title });
       }
-      expect((await db.documents.listForUser(owner.id, { search: '50%' })).map((d) => d.title)).toEqual(['50% off']);
-      expect((await db.documents.listForUser(owner.id, { search: 'under_' })).map((d) => d.title)).toEqual([
-        'under_score',
-      ]);
+      expect(
+        (await db.documents.listForUser(owner.id, { search: '50%' })).map((d) => d.title),
+      ).toEqual(['50% off']);
+      expect(
+        (await db.documents.listForUser(owner.id, { search: 'under_' })).map((d) => d.title),
+      ).toEqual(['under_score']);
       expect(await db.documents.listForUser(owner.id, { limit: 2 })).toHaveLength(2);
     });
 
     it('manages document members with a unique (document, user) pair', async () => {
       const owner = await makeUser();
       const member = await makeUser({ name: 'Member' });
-      const doc = await db.documents.create({ id: randomUUID(), ownerId: owner.id, title: 'Team doc' });
-      await db.members.add({ id: randomUUID(), documentId: doc.id, userId: member.id, permissionLevel: 'view' });
+      const doc = await db.documents.create({
+        id: randomUUID(),
+        ownerId: owner.id,
+        title: 'Team doc',
+      });
+      await db.members.add({
+        id: randomUUID(),
+        documentId: doc.id,
+        userId: member.id,
+        permissionLevel: 'view',
+      });
 
       await expect(
-        db.members.add({ id: randomUUID(), documentId: doc.id, userId: member.id, permissionLevel: 'edit' }),
+        db.members.add({
+          id: randomUUID(),
+          documentId: doc.id,
+          userId: member.id,
+          permissionLevel: 'edit',
+        }),
       ).rejects.toBeInstanceOf(DatabaseConflictError);
 
       const members = await db.members.listForDocument(doc.id);
-      expect(members).toEqual([expect.objectContaining({ userId: member.id, permissionLevel: 'view', name: 'Member' })]);
+      expect(members).toEqual([
+        expect.objectContaining({ userId: member.id, permissionLevel: 'view', name: 'Member' }),
+      ]);
       expect((await db.documents.findByIdForUser(doc.id, member.id)).permission).toBe('view');
 
-      // Deleting the document cascades to its members.
       await db.documents.delete(doc.id);
       expect(await db.members.listForDocument(doc.id)).toEqual([]);
     });
 
     it('stores RGA ops, advances version vectors contiguously, and records sync metrics', async () => {
       const owner = await makeUser();
-      const doc = await db.documents.create({ id: randomUUID(), ownerId: owner.id, title: 'RGA doc' });
+      const doc = await db.documents.create({
+        id: randomUUID(),
+        ownerId: owner.id,
+        title: 'RGA doc',
+      });
 
       const ops = [
         { id: { site: 'siteA', seq: 1 }, ts: 1, kind: 'ins', ref: null, ch: 'A' },
-        { id: { site: 'siteA', seq: 2 }, ts: 2, kind: 'ins', ref: { site: 'siteA', seq: 1 }, ch: 'B' },
+        {
+          id: { site: 'siteA', seq: 2 },
+          ts: 2,
+          kind: 'ins',
+          ref: { site: 'siteA', seq: 1 },
+          ch: 'B',
+        },
         { id: { site: 'siteA', seq: 3 }, ts: 3, kind: 'del', ref: { site: 'siteA', seq: 1 } },
       ];
 
@@ -152,7 +201,6 @@ export function describeAdapterContract(label, createDb) {
         versionVector: { siteA: 3 },
       });
 
-      // Duplicate submission is ignored idempotently
       const batch2 = await db.ops.appendBatch(doc.id, [ops[0]]);
       expect(batch2).toEqual({
         insertedCount: 0,

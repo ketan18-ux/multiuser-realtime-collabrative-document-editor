@@ -9,10 +9,6 @@ import {
 } from '../../client/src/engines/e2/index.js';
 import { RgaEngine } from '../../server/src/engines/e3/index.js';
 
-/**
- * Deterministic fake timer harness for RetryManager so retry backoff tests
- * execute instantaneously without blocking fake-indexeddb's internal event loop.
- */
 function createFakeTimerHarness(initialTime = 1_700_000_000_000) {
   let nowMs = initialTime;
   let nextId = 1;
@@ -49,14 +45,7 @@ function createFakeTimerHarness(initialTime = 1_700_000_000_000) {
 describe('E2 Exponential Backoff Retry & Offline Duration Flags (Tests 23–34)', () => {
   it('23 & 24. follows exponential backoff schedule 1s, 2s, 4s, 8s, 16s, 30s (capped at 30s)', async () => {
     expect([1, 2, 3, 4, 5, 6, 7, 10].map(computeRetryDelayMs)).toEqual([
-      1000,
-      2000,
-      4000,
-      8000,
-      16000,
-      30000,
-      30000,
-      30000,
+      1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000,
     ]);
 
     const harness = createFakeTimerHarness();
@@ -88,7 +77,6 @@ describe('E2 Exponential Backoff Retry & Offline Duration Flags (Tests 23–34)'
     expect(callbackFires).toBe(7);
     expect(scheduledDelays).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
 
-    // Operation identity remains completely unchanged after 7 retries
     const [pendingOp] = await e2.getPendingOperations('doc-retry', 'local');
     expect(pendingOp).toEqual(op1);
   });
@@ -111,7 +99,7 @@ describe('E2 Exponential Backoff Retry & Offline Duration Flags (Tests 23–34)'
         fired += 1;
       },
     });
-    // Attempting to schedule a second retry while one is already active returns the existing timer
+
     const second = await e2.handleSendFailure('doc-r2', [op1], 'local', {
       onRetry: () => {
         fired += 1;
@@ -121,12 +109,12 @@ describe('E2 Exponential Backoff Retry & Offline Duration Flags (Tests 23–34)'
     expect(second.retry.attempt).toBe(1);
     expect(harness.activeCount).toBe(1);
 
-    // 25. Cancel the retry timer before it fires
-    expect(e2.retryManager.cancelRetry('doc-r2', 'local', { preserveAttemptCount: true })).toBe(true);
+    expect(e2.retryManager.cancelRetry('doc-r2', 'local', { preserveAttemptCount: true })).toBe(
+      true,
+    );
     await harness.advanceBy(5000);
     expect(fired).toBe(0);
 
-    // Schedule attempt 2 (2000ms), then succeed via handleAcknowledgement -> resets attempt count to 0
     const attempt2 = await e2.handleSendFailure('doc-r2', [op1], 'local');
     expect(attempt2.retry.delayMs).toBe(2000);
 
@@ -148,27 +136,22 @@ describe('E2 Exponential Backoff Retry & Offline Duration Flags (Tests 23–34)'
     const flagChanges = [];
     e2.on(E2_EVENTS.OFFLINE_FLAG_CHANGED, (evt) => flagChanges.push(evt.flag));
 
-    // Go offline at t0
     await e2.setOfflineState(true, t0);
 
-    // 28. Below 12 hours (11h 59m 59s) -> 'none' (normal offline)
     clock = t0 + TWELVE_HOURS_MS - 1000;
     let status = await e2.recalculateOfflineDuration();
     expect(status.isOffline).toBe(true);
     expect(status.flag).toBe(OFFLINE_FLAGS.NONE);
 
-    // 29. Exactly 12 hours -> 'extended'
     clock = t0 + TWELVE_HOURS_MS;
     status = await e2.recalculateOfflineDuration();
     expect(status.flag).toBe(OFFLINE_FLAGS.EXTENDED);
     expect(status.durationMs).toBe(TWELVE_HOURS_MS);
 
-    // 30. Between 12 and 24 hours (18 hours) -> 'extended'
     clock = t0 + 18 * 3600_000;
     status = await e2.recalculateOfflineDuration();
     expect(status.flag).toBe(OFFLINE_FLAGS.EXTENDED);
 
-    // 33. Reload at 18 hours preserves offlineSince (t0) and duration (18h)
     const reloadedE2 = new E2Engine({
       userId: 'user-offline',
       now: () => clock,
@@ -178,17 +161,14 @@ describe('E2 Exponential Backoff Retry & Offline Duration Flags (Tests 23–34)'
     expect(restored.durationMs).toBe(18 * 3600_000);
     expect(restored.flag).toBe(OFFLINE_FLAGS.EXTENDED);
 
-    // 31. Exactly 24 hours -> 'longterm'
     clock = t0 + TWENTY_FOUR_HOURS_MS;
     status = await e2.recalculateOfflineDuration();
     expect(status.flag).toBe(OFFLINE_FLAGS.LONGTERM);
 
-    // 32. Beyond 24 hours (36 hours) -> 'longterm'
     clock = t0 + 36 * 3600_000;
     status = await e2.recalculateOfflineDuration();
     expect(status.flag).toBe(OFFLINE_FLAGS.LONGTERM);
 
-    // 34. Connectivity restoration resets the active offline interval and flag to 'none'
     const onlineStatus = await e2.updateServerConnectivity('local', true);
     expect(onlineStatus.isOffline).toBe(false);
     expect(onlineStatus.offlineSince).toBeNull();

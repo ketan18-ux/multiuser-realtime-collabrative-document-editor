@@ -8,12 +8,6 @@ import {
   DOCUMENT_CONTENT_MAX_LENGTH,
 } from '../constants/limits.js';
 
-/**
- * Pure validation helpers. Each validator returns `null` when the value is
- * valid, or a human readable error message otherwise.
- */
-
-// Pragmatic email check: one "@", no whitespace, a dot-separated domain with a TLD.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[A-Za-z]{2,}$/;
 
 export function normalizeEmail(email) {
@@ -49,7 +43,6 @@ export function validateEmail(email) {
   return null;
 }
 
-/** Individual password rules, exposed so the UI can render a checklist. */
 export const PASSWORD_RULES = Object.freeze([
   {
     id: 'length',
@@ -65,7 +58,7 @@ export function validatePassword(password) {
   if (typeof password !== 'string' || password.length === 0) {
     return 'Password is required.';
   }
-  // bcrypt truncates input after 72 bytes, so reject longer passwords explicitly.
+
   if (new TextEncoder().encode(password).length > PASSWORD_MAX_LENGTH) {
     return `Password must be at most ${PASSWORD_MAX_LENGTH} bytes.`;
   }
@@ -76,11 +69,10 @@ export function validatePassword(password) {
   return null;
 }
 
-/** Returns a 0-4 score used by the password strength meter. */
 export function getPasswordStrength(password) {
   if (typeof password !== 'string' || password.length === 0) return 0;
   const passed = PASSWORD_RULES.filter((rule) => rule.test(password)).length;
-  if (passed < PASSWORD_RULES.length) return Math.max(0, passed - 1); // 0-2: does not meet policy
+  if (passed < PASSWORD_RULES.length) return Math.max(0, passed - 1);
   const isLong = password.length >= 12;
   const hasSymbol = /[^A-Za-z0-9]/.test(password);
   return isLong || hasSymbol ? 4 : 3;
@@ -110,11 +102,10 @@ export function validateDocumentContent(content) {
   return null;
 }
 
-/**
- * Validates the registration payload. Returns an object mapping field names
- * to error messages (empty object when valid).
- */
-export function validateRegistration({ name, email, password, confirmPassword } = {}, options = {}) {
+export function validateRegistration(
+  { name, email, password, confirmPassword } = {},
+  options = {},
+) {
   const errors = {};
   const nameError = validateName(name);
   if (nameError) errors.name = nameError;

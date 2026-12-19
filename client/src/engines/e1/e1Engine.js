@@ -22,18 +22,6 @@ export const E1_EVENTS = Object.freeze({
 
 export const MAX_CLASSIFICATION_LOG_SIZE = 500;
 
-/**
- * E1 — Network-Aware Adaptive Sync Engine.
- *
- * Responsibilities:
- *  - Measures RTT and downlink throughput per server (`local` and `cloud`).
- *  - Maintains a 3-sample sliding window per server.
- *  - Classifies connectivity (`good` | `low` | `offline`) with a 2-sample stability guard.
- *  - Selects the optimal server endpoint (`local` | `cloud` | `none`) with failover hysteresis.
- *  - Determines the adaptive synchronization mode (`full` | `delta` | `queue`).
- *  - Integrates with E2 (updating server connectivity, offline state, and pending queue availability)
- *    and E3 (using E3 delta generation interfaces in Delta / Full modes).
- */
 export class E1Engine {
   constructor({
     e2Engine = null,
@@ -105,7 +93,6 @@ export class E1Engine {
     this.activeMode = mapQualityToSyncMode(this.activeClassification);
     this.isRecovering = false;
 
-    /** Bounded ring buffer (max 500 entries) of classification decisions. */
     this.classificationLog = [];
     this.#monitorTimer = null;
     this.#probeCount = 0;
@@ -135,18 +122,10 @@ export class E1Engine {
     this.emitter.off(event, listener);
   }
 
-  /**
-   * Attaches or replaces the E2 engine instance for automatic connectivity notifications.
-   */
   connectE2(e2Engine) {
     this.e2Engine = e2Engine;
   }
 
-  /**
-   * Records a measurement sample for `serverId` (`'local'` or `'cloud'`), updates the
-   * 3-sample sliding window, applies the 2-sample stability guard, runs endpoint selection,
-   * and synchronizes connectivity state with E2.
-   */
   async recordSample(serverId, rawSample = {}) {
     const server = this.servers[serverId];
     if (!server) {
@@ -158,23 +137,15 @@ export class E1Engine {
     const previousMode = this.activeMode;
     const previousEndpoint = this.activeEndpoint;
 
-    // 1. Add sample to the server's 3-sample sliding window
     const windowEntry = server.window.addSample({
       reuseLastDownlink: true,
       measuredAt: this.now(),
       ...rawSample,
     });
-    server.lastProbeStatus = windowEntry.ok
-      ? 'ok'
-      : windowEntry.timedOut
-        ? 'timeout'
-        : 'error';
+    server.lastProbeStatus = windowEntry.ok ? 'ok' : windowEntry.timedOut ? 'timeout' : 'error';
 
-    // 2. Determine whether 3 consecutive timeouts occurred (immediate offline rule)
     const threeTimeouts = server.window.hasReachedOfflineTimeoutThreshold();
 
-    // If a single probe failed (< 3 consecutive timeouts), do not feed a spurious offline sample
-    // into the 2-sample stability guard unless rawSample explicitly requests sample evaluation.
     let guardState;
     if (
       !windowEntry.ok &&
@@ -190,7 +161,6 @@ export class E1Engine {
       });
     }
 
-    // 3. Re-evaluate hybrid endpoint selection across local and cloud
     const localSummary = this.servers.local.window.getWindowSummary();
     const cloudSummary = this.servers.cloud.window.getWindowSummary();
 
@@ -211,7 +181,6 @@ export class E1Engine {
     this.activeClassification = selection.activeClassification;
     this.activeMode = selection.activeMode;
 
-    // 4. Detect recovery / degradation transitions
     const recoveredFromOffline =
       previousOverallClass === NETWORK_QUALITY.OFFLINE &&
       this.activeClassification !== NETWORK_QUALITY.OFFLINE;
@@ -221,7 +190,6 @@ export class E1Engine {
 
     this.isRecovering = recoveredFromOffline;
 
-    // 5. Append to bounded classification ring buffer (max 500)
     const logEntry = {
       serverId,
       sample: windowEntry,
@@ -237,7 +205,6 @@ export class E1Engine {
       this.classificationLog.shift();
     }
 
-    // 6. Notify E2 of server reachability and offline/recovery transitions
     if (this.e2Engine) {
       const serverReachable = guardState.currentClassification !== NETWORK_QUALITY.OFFLINE;
       await this.e2Engine.updateServerConnectivity(serverId, serverReachable);
@@ -248,7 +215,6 @@ export class E1Engine {
       }
     }
 
-    // 7. Emit events
     this.emitter.emit(E1_EVENTS.PROBE_COMPLETED, logEntry);
 
     if (previousServerClass !== guardState.currentClassification) {
@@ -275,8 +241,7 @@ export class E1Engine {
       previousOverallClass !== this.activeClassification ||
       previousEndpoint !== this.activeEndpoint
     ) {
-      const activeSummary =
-        this.activeEndpoint === ENDPOINTS.CLOUD ? cloudSummary : localSummary;
+      const activeSummary = this.activeEndpoint === ENDPOINTS.CLOUD ? cloudSummary : localSummary;
       this.emitter.emit(E1_EVENTS.SYNC_MODE_CHANGED, {
         state: this.activeClassification,
         mode: this.activeMode,
@@ -306,10 +271,6 @@ export class E1Engine {
     return this.getStatus();
   }
 
-  /**
-   * Probes `serverId` (`'local'` or `'cloud'`) using `NetworkProber` and feeds the
-   * measured RTT and downlink throughput into `recordSample`.
-   */
   async probeServer(serverId = 'local', { measureDownlink = true } = {}) {
     const server = this.servers[serverId];
     if (!server) {
@@ -327,12 +288,6 @@ export class E1Engine {
     });
   }
 
-  /**
-   * Handles browser `offline` / `online` events.
-   * - Browser `offline` transitions active state to Offline immediately and notifies E2.
-   * - Browser `online` does NOT blindly assume Good connectivity; it triggers a probe
-   *   when prober is active.
-   */
   async handleBrowserOfflineEvent() {
     for (const serverId of ['local', 'cloud']) {
       if (this.servers[serverId].enabled) {
@@ -348,19 +303,12 @@ export class E1Engine {
     return this.getStatus();
   }
 
-  /**
-   * Handles browser `online` event: triggers two sequential verification probes so the
-   * 2-sample stability guard confirms actual server reachability within < 1 second.
-   */
   async handleBrowserOnlineEvent() {
     await this.runProbeCycle({ measureDownlink: true, force: true });
     await this.runProbeCycle({ measureDownlink: false, force: true });
     return this.getStatus();
   }
 
-  /**
-   * Runs one complete probe cycle across enabled server endpoints.
-   */
   async runProbeCycle({ measureDownlink = true, force = false } = {}) {
     if (this.#probeInFlight && !force) return this.getStatus();
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -375,9 +323,6 @@ export class E1Engine {
         await this.probeServer('cloud', { measureDownlink }).catch(() => {});
       }
 
-      // If we were offline and the probe just succeeded (became a candidate for online),
-      // immediately run a fast confirmation ping so the 2-sample stability guard
-      // transitions to Online within < 2 seconds instead of waiting for the next interval!
       if (
         wasOffline &&
         this.activeClassification === NETWORK_QUALITY.OFFLINE &&
@@ -393,18 +338,6 @@ export class E1Engine {
     }
   }
 
-  /**
-   * E1 <-> E3 Adaptive Payload Preparation Interface.
-   *
-   * Uses E1's active synchronization mode and E3's existing delta interfaces without
-   * duplicating any CRDT or delta-encoding logic:
-   *  - `'queue'` (Offline): suppresses network transmission (`shouldTransmit: false`);
-   *    operations remain safely stored in E2's IndexedDB queue.
-   *  - `'delta'` (Low connectivity): calls E3's `rgaEngine.generateDeltaForVersionVector(targetVV)`
-   *    to transmit only minimal RGA operations.
-   *  - `'full'` (Good connectivity): uses E3's operation delta for incremental edits and
-   *    allows immediate real-time transmission.
-   */
   prepareAdaptiveSync({ rgaEngine, targetVersionVector = {} } = {}) {
     if (!rgaEngine || typeof rgaEngine.generateDeltaForVersionVector !== 'function') {
       throw new Error('prepareAdaptiveSync requires an E3 RgaEngine instance.');
@@ -433,12 +366,8 @@ export class E1Engine {
     };
   }
 
-  /**
-   * Returns the complete network status snapshot for UI components and other engines.
-   */
   getStatus() {
-    const activeServerKey =
-      this.activeEndpoint === ENDPOINTS.CLOUD ? 'cloud' : 'local';
+    const activeServerKey = this.activeEndpoint === ENDPOINTS.CLOUD ? 'cloud' : 'local';
     const activeServer = this.servers[activeServerKey];
     const windowSummary = activeServer.window.getWindowSummary();
     const guardState = activeServer.guard.getState();
@@ -494,10 +423,6 @@ export class E1Engine {
     };
   }
 
-  /**
-   * Starts periodic background probing and attaches browser online/offline listeners.
-   * Prevents duplicate intervals if already monitoring.
-   */
   startMonitoring({ intervalMs = this.pingIntervalMs, immediate = true } = {}) {
     if (this.#monitorTimer) return;
 
@@ -508,8 +433,6 @@ export class E1Engine {
     }
 
     if (immediate) {
-      // Run an immediate startup probe (plus a second confirmation probe) so the UI
-      // and 2-sample stability guard have real measurements immediately.
       (async () => {
         await this.runProbeCycle({ measureDownlink: true, force: true }).catch(() => {});
         if (this.#monitorTimer) {
@@ -518,7 +441,6 @@ export class E1Engine {
       })();
     }
 
-    // Use a fast 1000ms probe interval so offline -> online recovery always occurs within 2s
     const effectiveInterval = Math.min(intervalMs, 1000);
     this.#monitorTimer = setInterval(async () => {
       this.#probeCount += 1;

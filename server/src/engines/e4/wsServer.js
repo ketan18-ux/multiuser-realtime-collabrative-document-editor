@@ -12,16 +12,6 @@ import {
 } from './protocol/messageProtocol.js';
 import { RoomManager } from './rooms/roomManager.js';
 
-/**
- * Attaches the E4 Real-Time Collaboration WebSocket Server to an HTTP server
- * (or runs standalone in `noServer` / test mode).
- *
- * Strictly reuses:
- *  - `authService` (`authenticateCookieHeader`, `verifyToken`) for authentication
- *  - `documentService` (`getDocument`) for ownership / `document_members` authorization
- *  - `E3DocumentStore` (`applyAndPersistDelta`, `generateCatchUpDelta`) for RGA operation
- *    validation, deduplication, SQLite/PostgreSQL persistence, and version vectors.
- */
 export function createCollaborationWsServer({
   httpServer = null,
   app = null,
@@ -43,9 +33,9 @@ export function createCollaborationWsServer({
 
   const e3Store = new E3DocumentStore({ db: resolvedDb, serverType: serverId });
   const roomManager = new RoomManager();
-  /** @type {Set<string>} */
+
   const seededDocs = new Set();
-  /** @type {Map<string, Set<string>>} */
+
   const docSeenOpKeys = new Map();
 
   function trackDocOps(docId, ops = []) {
@@ -84,15 +74,9 @@ export function createCollaborationWsServer({
         payload: { code, message, forMsgId },
       });
       sendRaw(ws, encoded);
-    } catch {
-      // Ignore send errors on closing sockets
-    }
+    } catch {}
   }
 
-  /**
-   * Extracts and verifies the user's JWT session from either the HTTP-only session cookie
-   * (`req.headers.cookie`), `Authorization: Bearer <token>`, or `?access_token=<token>`.
-   */
   async function authenticateHandshake(req) {
     const cookieHeader = req?.headers?.cookie;
     if (cookieHeader) {
@@ -118,9 +102,6 @@ export function createCollaborationWsServer({
     throw err;
   }
 
-  /**
-   * Re-verifies that the connection's session has not expired or been revoked.
-   */
   async function assertActiveSession(context) {
     if (!context.session?.id) {
       throw new ProtocolError(WS_ERROR_CODES.UNAUTHENTICATED, 'Authentication required.');
@@ -138,11 +119,11 @@ export function createCollaborationWsServer({
     }
   }
 
-  /**
-   * Verifies that `user.id` is authorized to access `docId` and returns the document with permission.
-   * Uses lightweight `db.documents.findByIdForUser` when available to avoid loading all ops/members on every check.
-   */
-  async function verifyDocumentAccess(userId, docId, { requireEdit = false, forMsgId = null } = {}) {
+  async function verifyDocumentAccess(
+    userId,
+    docId,
+    { requireEdit = false, forMsgId = null } = {},
+  ) {
     let document;
     try {
       document = resolvedDb.documents?.findByIdForUser
@@ -192,7 +173,6 @@ export function createCollaborationWsServer({
 
     const serverVV = await resolvedDb.versionVectors.getForDocument(docId);
 
-    // Confirm room join to caller
     sendRaw(
       context.ws,
       encodeMessage(MESSAGE_TYPES.CONNECTION_STATUS, {
@@ -208,7 +188,6 @@ export function createCollaborationWsServer({
       }),
     );
 
-    // Broadcast updated presence to all room members (including caller)
     const presenceFrame = encodeMessage(MESSAGE_TYPES.PRESENCE, {
       docId,
       payload: {
@@ -260,7 +239,6 @@ export function createCollaborationWsServer({
       forMsgId: msgId,
     });
 
-    // Require either active room membership or valid document read permission
     if (!roomManager.isMemberOfRoom(docId, context.connectionId)) {
       roomManager.joinRoom(docId, {
         connectionId: context.connectionId,
@@ -294,7 +272,6 @@ export function createCollaborationWsServer({
   async function handleDelta(context, envelope) {
     const { docId, msgId, payload } = envelope;
 
-    // Fast path: if already joined to the room, check write permission in memory (0 ms)
     const roomMember = roomManager.getMemberEntry(docId, context.connectionId);
     if (roomMember) {
       if (!canEditDocument(roomMember.permission)) {
@@ -322,8 +299,6 @@ export function createCollaborationWsServer({
       }
     }
 
-    // 1. Identify newly accepted operations and broadcast to other room members IMMEDIATELY (< 2 ms)
-    //    so concurrent browser tabs see keystrokes in real time without waiting on cloud DB latency.
     const newlyAcceptedOps = trackDocOps(docId, payload.ops);
     if (newlyAcceptedOps.length > 0 && roomManager.getRoomConnectionCount(docId) > 1) {
       const broadcastFrame = encodeMessage(MESSAGE_TYPES.DELTA, {
@@ -338,7 +313,6 @@ export function createCollaborationWsServer({
       });
     }
 
-    // 2. Persist transactionally through E3DocumentStore (SQLite / PostgreSQL adapter)
     const [, persisted] = await Promise.all([
       roomMember ? assertActiveSession(context) : Promise.resolve(),
       e3Store.applyAndPersistDelta(
@@ -353,7 +327,6 @@ export function createCollaborationWsServer({
       ),
     ]);
 
-    // 3. Send ACK to sender ONLY after database persistence has succeeded
     sendRaw(
       context.ws,
       encodeMessage(MESSAGE_TYPES.ACK, {
@@ -383,7 +356,6 @@ export function createCollaborationWsServer({
       return;
     }
 
-    // Ignore duplicate message IDs from the same connection
     if (context.processedMsgIds.has(envelope.msgId)) {
       return;
     }
@@ -461,6 +433,9 @@ export function createCollaborationWsServer({
               { forMsgId: envelope.msgId },
             );
           }
+          if (envelope.payload.cursor !== undefined) {
+            roomManager.updateCursor(envelope.docId, context.connectionId, envelope.payload.cursor);
+          }
           const collaborators = roomManager.getCollaborators(envelope.docId);
           const frame = encodeMessage(MESSAGE_TYPES.PRESENCE, {
             docId: envelope.docId,
@@ -468,6 +443,7 @@ export function createCollaborationWsServer({
               userId: context.user.id,
               displayName: context.user.name,
               status: envelope.payload.status || 'online',
+              ...(envelope.payload.cursor ? { cursor: envelope.payload.cursor } : {}),
               collaborators,
             },
           });
@@ -537,7 +513,6 @@ export function createCollaborationWsServer({
       processedMsgIds: new Set(),
     };
 
-    // Notify client that the authenticated WebSocket connection is established
     sendRaw(
       ws,
       encodeMessage(MESSAGE_TYPES.CONNECTION_STATUS, {
@@ -548,7 +523,6 @@ export function createCollaborationWsServer({
       }),
     );
 
-    // If the handshake URL specified `?docId=<id>`, automatically attempt room join
     if (req?.url) {
       const url = new URL(req.url, 'http://localhost');
       const initialDocId = url.searchParams.get('docId');
@@ -607,14 +581,17 @@ export function createCollaborationWsServer({
         return;
       }
 
-      if (typeof document?.content === 'string' && document.content.length > 0 && !seededDocs.has(docId)) {
+      if (
+        typeof document?.content === 'string' &&
+        document.content.length > 0 &&
+        !seededDocs.has(docId)
+      ) {
         await e3Store.ensureSeededFromContent(docId, document.content);
         seededDocs.add(docId);
       }
       const catchUp = await e3Store.generateCatchUpDelta(docId, {});
       trackDocOps(docId, catchUp.envelope.ops);
-      const fullText =
-        typeof document?.content === 'string' ? document.content : catchUp.fullText;
+      const fullText = typeof document?.content === 'string' ? document.content : catchUp.fullText;
       const syncFrame = encodeMessage(MESSAGE_TYPES.SYNC_RESP, {
         docId,
         payload: {
@@ -624,9 +601,7 @@ export function createCollaborationWsServer({
         },
       });
       roomManager.broadcastToRoom(docId, syncFrame);
-    } catch {
-      // Ignore broadcast errors
-    }
+    } catch {}
   }
 
   const serverHandle = {
@@ -639,9 +614,7 @@ export function createCollaborationWsServer({
         for (const client of wss.clients) {
           try {
             client.terminate();
-          } catch {
-            // Ignore termination errors
-          }
+          } catch {}
         }
         wss.close(() => resolve());
       }),

@@ -22,19 +22,12 @@ export class E2StorageError extends Error {
   }
 }
 
-/**
- * Classifies native IndexedDB / DOMException errors into structured E2StorageError instances.
- */
 export function classifyStorageError(err) {
   if (err instanceof E2StorageError) return err;
   const name = err?.name || '';
   const message = err?.message || String(err);
 
-  if (
-    name === 'QuotaExceededError' ||
-    /quota/i.test(name) ||
-    /quota/i.test(message)
-  ) {
+  if (name === 'QuotaExceededError' || /quota/i.test(name) || /quota/i.test(message)) {
     return new E2StorageError('Browser storage quota exceeded. Pending edits are held in memory.', {
       kind: 'quota_exceeded',
       cause: err,
@@ -77,10 +70,6 @@ export function buildSyncStateKey(docId, serverId) {
   return `${docId}:${serverId}`;
 }
 
-/**
- * E2 Durable Storage Manager wrapping IndexedDB (`documents`, `opLog`, `syncState`,
- * `snapshots`, `metrics`) with safe error handling and an in-memory safety fallback buffer.
- */
 export class E2Storage {
   constructor({
     dbProvider = getDb,
@@ -93,11 +82,6 @@ export class E2Storage {
     this.maxMemoryFallbackOps = maxMemoryFallbackOps;
     this.now = now;
 
-    /**
-     * Temporary in-memory safety buffer used ONLY when IndexedDB fails (e.g. quota exceeded
-     * or storage unavailable) so user edits are never silently discarded.
-     * @type {Map<string, object>} opKey -> record
-     */
     this.memoryFallbackOps = new Map();
     this.#memoryLimitNotified = false;
   }
@@ -157,10 +141,6 @@ export class E2Storage {
     return new Date(this.now()).toISOString();
   }
 
-  // ---------------------------------------------------------------------------
-  // A. documents store
-  // ---------------------------------------------------------------------------
-
   async saveDocumentRecord(doc) {
     if (!doc?.id && !doc?.documentId) {
       throw new E2StorageError('Document record requires an id or documentId.', {
@@ -207,18 +187,6 @@ export class E2Storage {
     return docs.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
   }
 
-  // ---------------------------------------------------------------------------
-  // B. opLog store
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Validates an E3 operation (without changing its identity, seq, or Lamport ts)
-   * and persists it durably to IndexedDB `opLog`.
-   *
-   * If IndexedDB throws (e.g. QuotaExceededError or transaction error), holds the
-   * operation in `memoryFallbackOps`, emits `storageError`, and rethrows `E2StorageError`
-   * so callers never falsely mark an unpersisted operation as saved.
-   */
   async persistOperation(docId, rawOp, { userId = null } = {}) {
     if (!docId || typeof docId !== 'string') {
       throw new E2StorageError('persistOperation requires a valid documentId.', {
@@ -227,9 +195,8 @@ export class E2Storage {
       });
     }
 
-    // Validate operation compatibility with E3 without mutating identity/seq/ts
     const validatedOp = validateAndNormalizeOperation(rawOp);
-    // Preserve exact operation payload while keeping normalized fields
+
     const opKey = buildOpRecordKey(docId, validatedOp.id.site, validatedOp.id.seq);
     const createdAt = this.#isoNow();
 
@@ -269,7 +236,6 @@ export class E2Storage {
       await tx.store.put(record);
       await tx.done;
 
-      // Remove from temporary memory fallback if it was there from an earlier error
       this.memoryFallbackOps.delete(opKey);
       this.#updateMemoryBufferEvents(docId);
 
@@ -322,9 +288,6 @@ export class E2Storage {
     }
   }
 
-  /**
-   * Persists a batch of E3 operations inside a single IndexedDB transaction.
-   */
   async persistOperationsBatch(docId, rawOps = [], { userId = null } = {}) {
     if (!docId || typeof docId !== 'string') {
       throw new E2StorageError('persistOperationsBatch requires a valid documentId.', {
@@ -342,7 +305,6 @@ export class E2Storage {
       return { persistedCount: 0, duplicateCount: 0, records: [] };
     }
 
-    // Validate all operations up-front before opening the transaction
     const validatedOps = rawOps.map((op) => validateAndNormalizeOperation(op));
     const createdAt = this.#isoNow();
     const preparedRecords = validatedOps.map((op) => ({
@@ -446,10 +408,6 @@ export class E2Storage {
     }
   }
 
-  /**
-   * Attempts to flush any operations held in the temporary in-memory safety buffer
-   * into IndexedDB when storage becomes available again.
-   */
   async flushMemoryFallback() {
     if (this.memoryFallbackOps.size === 0) {
       return { flushedCount: 0, remainingCount: 0 };
@@ -466,10 +424,6 @@ export class E2Storage {
     };
   }
 
-  /**
-   * Retrieves all operation log records for `docId`, ordered deterministically by
-   * Lamport timestamp `ts`, `site`, and `seq`.
-   */
   async getOperationsForDocument(docId) {
     const db = await this.#db();
     const records = await db.getAllFromIndex('opLog', 'byDocId', docId);
@@ -480,9 +434,6 @@ export class E2Storage {
     });
   }
 
-  /**
-   * Updates operation records inside a single readwrite transaction.
-   */
   async updateOperationRecords(opKeys, updaterFn) {
     const db = await this.#db();
     const tx = db.transaction('opLog', 'readwrite');
@@ -499,10 +450,6 @@ export class E2Storage {
     await tx.done;
     return updated;
   }
-
-  // ---------------------------------------------------------------------------
-  // C. syncState store
-  // ---------------------------------------------------------------------------
 
   async getSyncStateRecord(stateKey) {
     const db = await this.#db();
@@ -540,10 +487,6 @@ export class E2Storage {
     return db.getAllFromIndex('syncState', 'byDocId', docId);
   }
 
-  // ---------------------------------------------------------------------------
-  // D. snapshots store
-  // ---------------------------------------------------------------------------
-
   async saveSnapshot({ docId, userId = null, content = '', versionVector = {}, rgaNodes = null }) {
     if (!docId) {
       throw new E2StorageError('saveSnapshot requires a docId.', {
@@ -578,10 +521,6 @@ export class E2Storage {
     const db = await this.#db();
     return (await db.get('snapshots', docId)) ?? null;
   }
-
-  // ---------------------------------------------------------------------------
-  // E. metrics store
-  // ---------------------------------------------------------------------------
 
   async saveMetric({
     docId = null,

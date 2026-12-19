@@ -85,22 +85,26 @@ erDiagram
 ## Tables, Keys & Constraints
 
 ### `users`
+
 - **PK**: `id` (`TEXT` in SQLite, `UUID` in PostgreSQL)
 - **Unique**: `users_email_key` on `email` (case-insensitive: `COLLATE NOCASE` in SQLite, `lower(email)` index in PostgreSQL)
 - **Columns**: `id`, `name`, `email`, `password_hash`, `created_at`, `updated_at`
 
 ### `sessions`
+
 - **PK**: `id` (matches JWT `jti`)
 - **FK**: `user_id -> users(id) ON DELETE CASCADE`
 - **Indexes**: `idx_sessions_user (user_id)`, `idx_sessions_expires (expires_at)`
 
 ### `documents`
+
 - **PK**: `id`
 - **FK**: `owner_id -> users(id) ON DELETE CASCADE`
 - **Indexes**: `idx_documents_owner_updated (owner_id, updated_at DESC)`
 - **Note on `content`**: Retained strictly as a cached/materialized snapshot of visible text for Phase 1 fast loads. Once E3 is integrated, `ops` is the canonical source of truth.
 
 ### `document_members`
+
 - **PK**: `id`
 - **FKs**: `document_id -> documents(id) ON DELETE CASCADE`, `user_id -> users(id) ON DELETE CASCADE`
 - **Unique**: `document_members_document_user_key` on `(document_id, user_id)`
@@ -108,6 +112,7 @@ erDiagram
 - **Index**: `idx_document_members_user (user_id)`
 
 ### `ops`
+
 - **Composite PK**: `(doc_id, site_id, seq)` — prevents duplicate RGA operations and supports `INSERT ... ON CONFLICT DO NOTHING`
 - **FK**: `doc_id -> documents(id) ON DELETE CASCADE`
 - **Checks**:
@@ -118,17 +123,20 @@ erDiagram
 - **Index**: `ops_doc_received (doc_id, received_at)`
 
 ### `doc_version_vector`
+
 - **Composite PK**: `(doc_id, site_id)`
 - **FK**: `doc_id -> documents(id) ON DELETE CASCADE`
 - **Check**: `max_seq >= 0` (tracks the highest contiguous `seq` stored per document & site)
 
 ### `sync_metrics`
+
 - **PK**: `id`
 - **FKs**: `doc_id -> documents(id) ON DELETE SET NULL`, `user_id -> users(id) ON DELETE SET NULL` (preserves KPI history if a document or user is deleted)
 - **Checks**: `server IN ('local', 'cloud')`, `mode IN ('full', 'delta', 'queue')`, `payload_bytes >= 0`, `full_bytes >= 0`
 - **Indexes**: `idx_sync_metrics_doc_created (doc_id, created_at)`, `idx_sync_metrics_created (created_at)`
 
 ### `schema_migrations`
+
 - **PK**: `version`
 - Tracks applied SQL migration filenames (`001_initial_schema`, `002_sync_engine_tables`).
 

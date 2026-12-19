@@ -9,10 +9,6 @@ export const OFFLINE_FLAGS = Object.freeze({
   LONGTERM: 'longterm',
 });
 
-/**
- * Pure helper deriving the offline flag (`'none' | 'extended' | 'longterm'`)
- * and human-readable category from an `offlineSince` timestamp (ms) and `currentTime` (ms).
- */
 export function evaluateOfflineDuration(offlineSince, currentTime = Date.now()) {
   if (offlineSince === null || offlineSince === undefined) {
     return {
@@ -45,12 +41,6 @@ export function evaluateOfflineDuration(offlineSince, currentTime = Date.now()) 
   };
 }
 
-/**
- * Tracks offline duration persistently across page reloads and browser restarts,
- * derives the 12-hour (`extended`) and 24-hour (`longterm`) flags, listens to
- * browser `online`/`offline` hints, and exposes an interface for E1 server-specific
- * reachability updates.
- */
 export class OfflineTracker {
   constructor({
     storage,
@@ -72,9 +62,6 @@ export class OfflineTracker {
         ? navigator.onLine
         : true;
 
-    /**
-     * Per-server reachability state reported by E1 (or null if E1 has not reported yet).
-     */
     this.serverReachability = {
       local: null,
       cloud: null,
@@ -99,9 +86,6 @@ export class OfflineTracker {
     this.userId = userId || 'default';
   }
 
-  /**
-   * Attaches browser `online` / `offline` event listeners.
-   */
   attachBrowserListeners() {
     if (!this.eventTarget?.addEventListener) return;
     this.eventTarget.addEventListener('online', this.#boundOnOnline);
@@ -114,10 +98,6 @@ export class OfflineTracker {
     this.eventTarget.removeEventListener('offline', this.#boundOnOffline);
   }
 
-  /**
-   * Restores persisted `offlineSince` from IndexedDB without resetting an existing
-   * active offline interval on reload.
-   */
   async restore() {
     const record = await this.storage.getSyncStateRecord(this.stateKey);
     if (record && record.offlineSince !== null && record.offlineSince !== undefined) {
@@ -132,11 +112,6 @@ export class OfflineTracker {
     return status;
   }
 
-  /**
-   * Marks the client as offline starting at `timestampMs` (defaults to `this.now()`).
-   * If already offline, preserves the original `offlineSince` timestamp so duration
-   * continues accumulating without resetting.
-   */
   async markOffline(timestampMs = this.now()) {
     const wasOffline = this.offlineSince !== null;
     if (!wasOffline) {
@@ -152,9 +127,6 @@ export class OfflineTracker {
     return status;
   }
 
-  /**
-   * Marks connectivity as restored, clearing `offlineSince` and resetting the 12h/24h flag.
-   */
   async markOnline() {
     const previous = this.getStatus();
     this.offlineSince = null;
@@ -172,16 +144,12 @@ export class OfflineTracker {
     return status;
   }
 
-  /**
-   * Browser `online` / `offline` event handler.
-   * Uses browser events as immediate connectivity hints while respecting E1 server reachability.
-   */
   async handleBrowserConnectivityChange(isOnline) {
     this.browserOnline = Boolean(isOnline);
     if (!isOnline) {
       return this.markOffline();
     }
-    // If E1 explicitly reported all servers unreachable, remain offline until a server is reachable
+
     const explicitlyAllDown =
       this.serverReachability.local === false && this.serverReachability.cloud === false;
     if (explicitlyAllDown) {
@@ -190,10 +158,6 @@ export class OfflineTracker {
     return this.markOnline();
   }
 
-  /**
-   * Interface prepared for E1 (Network-Aware Adaptive Sync Engine) to report
-   * server-specific reachability (`serverId: 'local' | 'cloud'`, `reachable: boolean`).
-   */
   async updateServerReachability(serverId, reachable) {
     if (serverId !== 'local' && serverId !== 'cloud') {
       throw new Error(`Invalid serverId "${serverId}". Expected "local" or "cloud".`);
@@ -215,9 +179,6 @@ export class OfflineTracker {
     return this.recalculate();
   }
 
-  /**
-   * Recalculates offline duration and updates the persisted 12h/24h flag.
-   */
   async recalculate() {
     const status = this.getStatus();
     if (this.offlineSince !== null) {
@@ -227,9 +188,6 @@ export class OfflineTracker {
     return status;
   }
 
-  /**
-   * Returns current offline duration and flag state without mutating `offlineSince`.
-   */
   getStatus() {
     return evaluateOfflineDuration(this.offlineSince, this.now());
   }

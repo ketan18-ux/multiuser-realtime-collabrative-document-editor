@@ -9,13 +9,8 @@ import {
   validateDocumentContent,
 } from '@collab-editor/shared/validation';
 
-/**
- * Request schemas used with the validateRequest middleware. Each schema
- * receives the raw input and returns `{ value, errors }`, where `value`
- * contains only the whitelisted, normalised fields.
- */
-
-const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isPlainObject = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
 const result = (value, errors) => ({ value, errors });
 
 export const registerSchema = (body) => {
@@ -40,7 +35,11 @@ export const loginSchema = (body) => {
     errors.remember = 'remember must be a boolean.';
   }
   return result(
-    { email: normalizeEmail(body.email), password: body.password, remember: body.remember === true },
+    {
+      email: normalizeEmail(body.email),
+      password: body.password,
+      remember: body.remember === true,
+    },
     errors,
   );
 };
@@ -82,13 +81,11 @@ export const documentCreateSchema = (body = {}) => {
   return collectDocumentFields(body);
 };
 
-/** PUT replaces the editable representation: title and content are both required. */
 export const documentReplaceSchema = (body) => {
   if (!isPlainObject(body)) return result({}, { _body: 'Expected a JSON object.' });
   return collectDocumentFields(body, { requireAll: true });
 };
 
-/** PATCH updates any subset of title/content. */
 export const documentPatchSchema = (body) => {
   if (!isPlainObject(body)) return result({}, { _body: 'Expected a JSON object.' });
   return collectDocumentFields(body, { requireAny: true });
@@ -114,4 +111,29 @@ export const documentListQuerySchema = (query) => {
     }
   }
   return result(value, errors);
+};
+
+export const memberUpdateSchema = (body) => {
+  if (!isPlainObject(body)) return result({}, { _body: 'Expected a JSON object.' });
+  const errors = {};
+  if (body.permissionLevel !== 'edit' && body.permissionLevel !== 'view') {
+    errors.permissionLevel = 'permissionLevel must be "edit" or "view".';
+  }
+  return result({ permissionLevel: body.permissionLevel }, errors);
+};
+
+export const snapshotCreateSchema = (body = {}) => {
+  if (!isPlainObject(body)) return result({}, { _body: 'Expected a JSON object.' });
+  const errors = {};
+  let label = null;
+  if (body.label !== undefined && body.label !== null) {
+    if (typeof body.label !== 'string') {
+      errors.label = 'label must be a string.';
+    } else if (body.label.trim().length > 100) {
+      errors.label = 'label must be at most 100 characters.';
+    } else {
+      label = body.label.trim() || null;
+    }
+  }
+  return result({ label }, errors);
 };

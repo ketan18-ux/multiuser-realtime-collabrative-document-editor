@@ -7,7 +7,7 @@ describe('E1 RTT & Downlink Throughput Measurement (Tests 17–25)', () => {
     const prober = new NetworkProber({
       perfNow: () => clock,
       fetchImpl: async () => {
-        clock += 85; // 85ms elapsed
+        clock += 85;
         return new Response(JSON.stringify({ status: 'ok' }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
@@ -60,7 +60,7 @@ describe('E1 RTT & Downlink Throughput Measurement (Tests 17–25)', () => {
 
   it('21. measures valid downlink throughput in Mbps from actual transferred bytes and elapsed time', async () => {
     let clock = 5000;
-    // 20,480 bytes transferred in 80 ms (0.08 s) => (20480 * 8) / 0.08 / 1e6 = 2.048 Mbps
+
     const payload = new Uint8Array(20480);
     const prober = new NetworkProber({
       perfNow: () => clock,
@@ -79,7 +79,6 @@ describe('E1 RTT & Downlink Throughput Measurement (Tests 17–25)', () => {
   });
 
   it('22, 23, 24 & 25. rejects small payloads, timeouts, missing measurements, and zero-duration measurements without fabricating throughput', async () => {
-    // 22. Small payload (< 256 bytes)
     let clock = 1000;
     const tinyProber = new NetworkProber({
       perfNow: () => {
@@ -93,7 +92,6 @@ describe('E1 RTT & Downlink Throughput Measurement (Tests 17–25)', () => {
     expect(tinyRes.downlinkMbps).toBeNull();
     expect(tinyRes.throughputSource).toBe('unavailable');
 
-    // 23. Throughput timeout
     const timeoutProber = new NetworkProber({
       timeoutMs: 20,
       fetchImpl: async (_url, options) =>
@@ -110,9 +108,8 @@ describe('E1 RTT & Downlink Throughput Measurement (Tests 17–25)', () => {
     expect(timeoutRes.timedOut).toBe(true);
     expect(timeoutRes.downlinkMbps).toBeNull();
 
-    // 24 & 25. Zero elapsed duration (invalid measurement)
     const zeroElapsedProber = new NetworkProber({
-      perfNow: () => 1000, // never advances
+      perfNow: () => 1000,
       fetchImpl: async () => new Response(new Uint8Array(20480), { status: 200 }),
     });
     const zeroRes = await zeroElapsedProber.measureThroughput('http://localhost:4000');

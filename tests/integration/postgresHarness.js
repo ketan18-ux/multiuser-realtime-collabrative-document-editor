@@ -1,14 +1,5 @@
 import pg from 'pg';
 
-/**
- * Provides a PostgreSQL connection string for the integration tests.
- *
- * - If TEST_DATABASE_URL is set, that server is used (e.g. a local PostgreSQL
- *   or CI service container). WARNING: its public schema is reset.
- * - Otherwise an embedded PostgreSQL engine (PGlite, real Postgres compiled to
- *   WASM) is started and exposed over the PostgreSQL wire protocol, so the
- *   production `pg` driver and adapter are exercised unchanged.
- */
 export async function startPostgres() {
   if (process.env.TEST_DATABASE_URL) {
     return { url: process.env.TEST_DATABASE_URL, embedded: false, stop: async () => {} };
@@ -32,7 +23,6 @@ export async function startPostgres() {
   };
 }
 
-/** Drops every table so each suite starts from an empty, freshly migrated schema. */
 export async function resetSchema(url) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();

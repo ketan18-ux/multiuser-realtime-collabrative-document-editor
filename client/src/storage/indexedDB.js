@@ -6,12 +6,7 @@ export const DB_VERSION = 2;
 let dbPromise = null;
 let currentDbName = DB_NAME;
 
-/**
- * Schema upgrade handler shared by production and migration tests.
- * Non-destructively upgrades v1 -> v2 while preserving all existing user data.
- */
 export function upgradeSchema(db, oldVersion) {
-  // v1 stores
   if (oldVersion < 1 || !db.objectStoreNames.contains('documents')) {
     if (!db.objectStoreNames.contains('documents')) {
       const docStore = db.createObjectStore('documents', { keyPath: 'id' });
@@ -23,7 +18,6 @@ export function upgradeSchema(db, oldVersion) {
     }
   }
 
-  // v2 stores for E2 (Offline Persistence & Queue Engine)
   if (oldVersion < 2) {
     if (!db.objectStoreNames.contains('opLog')) {
       const opStore = db.createObjectStore('opLog', { keyPath: 'opKey' });
@@ -54,10 +48,6 @@ export function upgradeSchema(db, oldVersion) {
   }
 }
 
-/**
- * Opens (or returns the cached) IndexedDB connection.
- * Passing a custom name or resetting via `resetDbForTesting` supports isolated tests.
- */
 export function getDb(name = currentDbName) {
   if (!dbPromise || name !== currentDbName) {
     currentDbName = name;
@@ -79,9 +69,7 @@ export async function resetDbForTesting(deleteDatabase = false) {
     try {
       const db = await dbPromise;
       db.close();
-    } catch {
-      // Ignore errors when closing a failed connection
-    }
+    } catch {}
     dbPromise = null;
   }
   if (deleteDatabase && typeof indexedDB !== 'undefined') {

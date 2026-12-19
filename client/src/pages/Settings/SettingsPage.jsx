@@ -50,7 +50,6 @@ export function SettingsPage() {
           </Button>
         </div>
 
-        {/* Theme preference */}
         <section
           className="animate-fade-up rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] transition-shadow duration-300 hover:shadow-[0_1px_0_rgba(255,248,240,0.28)_inset,0_14px_30px_-8px_rgba(58,39,26,0.42),0_4px_10px_-2px_rgba(58,39,26,0.24)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
           style={{ animationDelay: '60ms' }}
@@ -85,7 +84,6 @@ export function SettingsPage() {
           </div>
         </section>
 
-        {/* Editor preferences */}
         <section
           className="animate-fade-up rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] transition-shadow duration-300 hover:shadow-[0_1px_0_rgba(255,248,240,0.28)_inset,0_14px_30px_-8px_rgba(58,39,26,0.42),0_4px_10px_-2px_rgba(58,39,26,0.24)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
           style={{ animationDelay: '120ms' }}
@@ -186,14 +184,14 @@ export function SettingsPage() {
           </div>
         </section>
 
-        {/* Account settings */}
         <section
           className="animate-fade-up rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] transition-shadow duration-300 hover:shadow-[0_1px_0_rgba(255,248,240,0.28)_inset,0_14px_30px_-8px_rgba(58,39,26,0.42),0_4px_10px_-2px_rgba(58,39,26,0.24)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
           style={{ animationDelay: '180ms' }}
         >
           <h2 className="text-base font-semibold text-[#FFF7EB] dark:text-white">Account</h2>
           <p className="mt-1 text-sm text-[#EADAC3] dark:text-slate-400">
-            Signed in as <span className="font-medium text-[#FFF7EB] dark:text-slate-200">{user?.email}</span>
+            Signed in as{' '}
+            <span className="font-medium text-[#FFF7EB] dark:text-slate-200">{user?.email}</span>
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <Link to="/profile">

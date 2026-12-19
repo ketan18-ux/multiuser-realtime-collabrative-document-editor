@@ -21,7 +21,6 @@ describe('E3 Operation Creation & Validation', () => {
       ch: 'A',
     });
 
-    // Observe a remote operation with higher Lamport timestamp (10)
     factory.observeTimestamp(10);
     const op2 = factory.createInsert('B', op1.id);
     expect(op2.id).toEqual({ site: 'site-1', seq: 2 });
@@ -75,29 +74,29 @@ describe('E3 Operation Creation & Validation', () => {
       null,
       'not-an-object',
       [],
-      // Invalid kind
+
       { id: { site: 'a', seq: 1 }, ts: 1, kind: 'replace', ref: null, ch: 'x' },
-      // Invalid site ID
+
       { id: { site: '', seq: 1 }, ts: 1, kind: 'ins', ref: null, ch: 'x' },
       { id: { site: 'has spaces', seq: 1 }, ts: 1, kind: 'ins', ref: null, ch: 'x' },
       { id: { site: 'x'.repeat(65), seq: 1 }, ts: 1, kind: 'ins', ref: null, ch: 'x' },
-      // Invalid sequence number
+
       { id: { site: 'a', seq: 0 }, ts: 1, kind: 'ins', ref: null, ch: 'x' },
       { id: { site: 'a', seq: -5 }, ts: 1, kind: 'ins', ref: null, ch: 'x' },
-      // Invalid Lamport timestamp
+
       { id: { site: 'a', seq: 1 }, ts: 0, kind: 'ins', ref: null, ch: 'x' },
       { id: { site: 'a', seq: 1 }, ts: 1.5, kind: 'ins', ref: null, ch: 'x' },
-      // Insert with empty or multi-character string
+
       { id: { site: 'a', seq: 1 }, ts: 1, kind: 'ins', ref: null, ch: '' },
       { id: { site: 'a', seq: 1 }, ts: 1, kind: 'ins', ref: null, ch: 'AB' },
-      // Insert with NUL control character
+
       { id: { site: 'a', seq: 1 }, ts: 1, kind: 'ins', ref: null, ch: '\x00' },
-      // Delete without target ref or targeting head
+
       { id: { site: 'a', seq: 1 }, ts: 1, kind: 'del', ref: null },
       { id: { site: 'a', seq: 1 }, ts: 1, kind: 'del', ref: { site: 'a', seq: 0 } },
-      // Delete carrying a character
+
       { id: { site: 'a', seq: 1 }, ts: 1, kind: 'del', ref: { site: 'a', seq: 1 }, ch: 'x' },
-      // Oversized payload (> 512 bytes)
+
       {
         id: { site: 'a', seq: 1 },
         ts: 1,

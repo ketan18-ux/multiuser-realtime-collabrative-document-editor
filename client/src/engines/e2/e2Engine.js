@@ -7,19 +7,6 @@ import { OperationQueue } from './queue/operationQueue.js';
 import { OfflineTracker } from './offline/offlineTracker.js';
 import { RecoveryManager } from './recovery/recoveryManager.js';
 
-/**
- * E2 — Offline Persistence & Queue Engine.
- *
- * Responsibilities:
- *  1. Durable IndexedDB persistence of E3 operations (`opLog`), documents, snapshots,
- *     syncState checkpoints, and local metrics.
- *  2. Per-document pending operation queues with separate `local` and `cloud` progress.
- *  3. Exponential backoff retries (1s, 2s, 4s, 8s, 16s, 30s cap).
- *  4. Full reload / browser-restart recovery into E3 (`RgaEngine`).
- *  5. Persisted `offlineSince` duration tracking and 12h (`extended`) / 24h (`longterm`) flags.
- *  6. Safe storage failure handling with in-memory fallback buffering.
- *  7. Clean integration interfaces for E1 (network classification) and E4 (transport).
- */
 export class E2Engine {
   constructor({
     userId = 'default',
@@ -78,10 +65,6 @@ export class E2Engine {
     });
   }
 
-  /**
-   * Initializes E2 on startup, attaches browser connectivity listeners, and runs
-   * workspace recovery for the authenticated user.
-   */
   async initialize({ userId = this.userId, attachListeners = true } = {}) {
     this.userId = userId || 'default';
     this.offlineTracker.setUserId(this.userId);
@@ -91,9 +74,6 @@ export class E2Engine {
     return this.recoveryManager.recoverWorkspace({ userId: this.userId });
   }
 
-  /**
-   * Subscribes to an E2 event (`E2_EVENTS.*`). Returns an unsubscribe function.
-   */
   on(event, listener) {
     return this.emitter.on(event, listener);
   }
@@ -101,10 +81,6 @@ export class E2Engine {
   off(event, listener) {
     this.emitter.off(event, listener);
   }
-
-  // ---------------------------------------------------------------------------
-  // E3 -> E2 Operation Persistence & Snapshot Interface
-  // ---------------------------------------------------------------------------
 
   async persistOperation(documentId, op, { userId = this.userId } = {}) {
     return this.operationQueue.enqueueOperation(documentId, op, { userId });
@@ -143,10 +119,6 @@ export class E2Engine {
   async getLocalMetrics(documentId = null) {
     return this.storage.getMetricsForDocument(documentId);
   }
-
-  // ---------------------------------------------------------------------------
-  // E4 <-> E2 Queue Draining & Transport Interface
-  // ---------------------------------------------------------------------------
 
   async getPendingOperations(documentId, serverId = 'local', options = {}) {
     return this.operationQueue.getPendingOperations(documentId, serverId, options);
@@ -188,10 +160,6 @@ export class E2Engine {
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // E1 -> E2 Connectivity & Offline Duration Interface
-  // ---------------------------------------------------------------------------
-
   async updateServerConnectivity(serverId, reachable) {
     return this.offlineTracker.updateServerReachability(serverId, reachable);
   }
@@ -219,9 +187,6 @@ export class E2Engine {
     return this.offlineTracker.recalculate();
   }
 
-  /**
-   * Cleans up active retry timers and browser listeners without touching persisted data.
-   */
   shutdown() {
     this.retryManager.cancelAll();
     this.offlineTracker.detachBrowserListeners();

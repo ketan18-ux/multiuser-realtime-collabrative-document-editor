@@ -9,7 +9,6 @@ import {
 import { connectDatabase } from '../../server/src/database/database.js';
 import { createTestConfig } from '../backend/helpers.js';
 
-/** Deterministic PRNG (Mulberry32) so randomized convergence tests are 100% reproducible. */
 function createSeededRng(seed = 42) {
   let state = seed >>> 0;
   return () => {
@@ -63,7 +62,6 @@ describe('E3 Multi-Replica Convergence & Database Integration', () => {
       const origins = [originA, originB, originC];
       const allOps = [];
 
-      // Generate 60 random concurrent insert/delete operations across the 3 origins
       for (let step = 0; step < 60; step += 1) {
         const engine = origins[Math.floor(rng() * origins.length)];
         const len = engine.getText().length;
@@ -75,14 +73,13 @@ describe('E3 Multi-Replica Convergence & Database Integration', () => {
           const pos = Math.floor(rng() * len);
           allOps.push(...engine.localDelete(pos, 1));
         }
-        // Occasionally sync a random op between origins to create causal chains across sites
+
         if (allOps.length > 0 && rng() < 0.4) {
           const randomOp = allOps[Math.floor(rng() * allOps.length)];
           origins[Math.floor(rng() * origins.length)].applyOperation(randomOp);
         }
       }
 
-      // Now create 3 fresh verifier replicas and feed each a differently shuffled + duplicated stream
       const verifier1 = new RgaEngine({ siteId: 'v1' });
       const verifier2 = new RgaEngine({ siteId: 'v2' });
       const verifier3 = new RgaEngine({ siteId: 'v3' });
@@ -95,7 +92,6 @@ describe('E3 Multi-Replica Convergence & Database Integration', () => {
       verifier2.applyOperations(stream2, { enforceMaxBatch: false });
       verifier3.applyOperations(stream3, { enforceMaxBatch: false });
 
-      // Ensure no operations remain stuck in the hold buffer
       expect(verifier1.getStats().heldOpsCount).toBe(0);
       expect(verifier2.getStats().heldOpsCount).toBe(0);
       expect(verifier3.getStats().heldOpsCount).toBe(0);
@@ -139,7 +135,6 @@ describe('E3 Multi-Replica Convergence & Database Integration', () => {
       expect(resA.text).toBe('Hello ');
       expect(resA.versionVector).toEqual({ clientA: 6 });
 
-      // Client B catches up from server, appends "World", and sends only its delta
       const catchUp = await store.generateCatchUpDelta(doc.id, {});
       expect(catchUp.fullText).toBe('Hello ');
       clientB.applyDelta(catchUp.serialized);
@@ -154,13 +149,11 @@ describe('E3 Multi-Replica Convergence & Database Integration', () => {
       expect(resB.text).toBe('Hello World');
       expect(resB.versionVector).toEqual({ clientA: 6, clientB: 5 });
 
-      // Re-sending deltaB is idempotent (0 new inserts, 5 duplicates)
       const dupRes = await store.applyAndPersistDelta(doc.id, deltaB.serialized, { userId });
       expect(dupRes.insertedCount).toBe(0);
       expect(dupRes.duplicateCount).toBe(5);
       expect(dupRes.text).toBe('Hello World');
 
-      // Verify cached snapshot on documents table and KPI rows in sync_metrics table
       const updatedDoc = await db.documents.findByIdForUser(doc.id, userId);
       expect(updatedDoc.content).toBe('Hello World');
 
@@ -174,7 +167,6 @@ describe('E3 Multi-Replica Convergence & Database Integration', () => {
         converged: true,
       });
 
-      // Verify E3MetricsCollector in-memory measurement helper
       const collector = new E3MetricsCollector({ db });
       const { metric } = collector.measureMerge({
         docId: doc.id,

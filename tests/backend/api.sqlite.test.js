@@ -11,7 +11,6 @@ import { describeSyncSchema } from './suites/syncSchemaSuite.js';
 import { createTestContext, createTestConfig } from './helpers.js';
 import { connectDatabase, createDatabase } from '../../server/src/database/database.js';
 
-// Every suite gets its own in-memory SQLite database.
 const createContext = () => createTestContext();
 
 describeAuthApi('sqlite', createContext);
@@ -19,7 +18,6 @@ describeDocumentApi('sqlite', createContext);
 describeUserApi('sqlite', createContext);
 describeAdapterContract('sqlite', () => connectDatabase(createTestConfig().database));
 
-// Schema tests need a file so the adapter and a raw connection can share it.
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'collab-schema-'));
 afterAll(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 let currentFile = null;
@@ -46,7 +44,8 @@ function openRaw(file) {
 
 describeSyncSchema('sqlite', {
   dialect: 'sqlite',
-  migrationsTableSql: 'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)',
+  migrationsTableSql:
+    'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)',
   count: (n) => n,
   async freshRaw() {
     fileCounter += 1;

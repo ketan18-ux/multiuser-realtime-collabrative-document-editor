@@ -14,7 +14,6 @@ function limiter({ windowMs, limit, skipSuccessfulRequests, message }) {
   });
 }
 
-/** Limits failed login attempts per IP. Successful logins are not counted. */
 export function createLoginRateLimiter(rateLimitConfig) {
   return limiter({
     windowMs: rateLimitConfig.windowMs,
@@ -24,7 +23,6 @@ export function createLoginRateLimiter(rateLimitConfig) {
   });
 }
 
-/** Limits account creation per IP. */
 export function createRegisterRateLimiter(rateLimitConfig) {
   return limiter({
     windowMs: rateLimitConfig.windowMs,

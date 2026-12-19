@@ -4,10 +4,6 @@ import { decodeDelta } from './delta/deltaDecoder.js';
 import { E3MetricsCollector, computeDocumentDigest } from './metrics/e3Metrics.js';
 import { sanitizeDocumentText } from './operations/operationValidator.js';
 
-/**
- * Coordinates E3 (RGA + VersionVector + Delta + Metrics) with the SQLite / PostgreSQL
- * database adapter (`ops`, `doc_version_vector`, `sync_metrics`, and `documents.content` snapshot).
- */
 export class E3DocumentStore {
   constructor({ db, serverType = 'local' }) {
     if (!db) {
@@ -18,11 +14,6 @@ export class E3DocumentStore {
     this.metricsCollector = new E3MetricsCollector({ db });
   }
 
-  /**
-   * Ensures that a document with pre-existing `documents.content` snapshot text
-   * has deterministic seed operations (`seed:1..N`) persisted in `ops` before
-   * applying deltas or generating catch-up responses.
-   */
   async ensureSeededFromContent(docId, fallbackContent = null) {
     if (!fallbackContent || typeof fallbackContent !== 'string') return;
     const storedOps = await this.db.ops.listForDocument(docId);
@@ -35,9 +26,6 @@ export class E3DocumentStore {
     }
   }
 
-  /**
-   * Reconstructs a document's RGA state by replaying its stored operation log (`ops`).
-   */
   async reconstructDocument(docId, { siteId, preloadedOps = null, preloadedVV = null } = {}) {
     const [storedOps, storedVV] = await Promise.all([
       preloadedOps !== null ? Promise.resolve(preloadedOps) : this.db.ops.listForDocument(docId),
@@ -64,11 +52,6 @@ export class E3DocumentStore {
     };
   }
 
-  /**
-   * Validates, applies, and persists an incoming delta batch into `ops` and `doc_version_vector`,
-   * optionally refreshes the materialized snapshot in `documents.content`, and records a KPI row
-   * in `sync_metrics`.
-   */
   async applyAndPersistDelta(
     docId,
     deltaPayload,
@@ -124,18 +107,12 @@ export class E3DocumentStore {
     };
   }
 
-  /**
-   * Generates a catch-up delta (`SYNC_RESP`) for a client presenting `clientVersionVector`.
-   * Includes `fullText` only when the client's version vector is empty (initial load).
-   */
   async generateCatchUpDelta(docId, clientVersionVector = {}) {
     const [allOps, serverVV] = await Promise.all([
       this.db.ops.listForDocument(docId),
       this.db.versionVectors.getForDocument(docId),
     ]);
-    const missingOps = allOps.filter(
-      (op) => op.id.seq > (clientVersionVector?.[op.id.site] ?? 0),
-    );
+    const missingOps = allOps.filter((op) => op.id.seq > (clientVersionVector?.[op.id.site] ?? 0));
     const encoded = encodeDelta(missingOps, {
       docId,
       versionVector: serverVV,

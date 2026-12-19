@@ -1,19 +1,4 @@
-/**
- * Transport Reconnection Backoff Manager for E4.
- *
- * Distinct from E2's persistent operation retry manager: this scheduler is
- * strictly responsible for restoring the WebSocket communication channel
- * after unexpected disconnects, server restarts, or network drops.
- */
-
-export const WS_RECONNECT_SCHEDULE_MS = Object.freeze([
-  500,
-  1000,
-  2000,
-  4000,
-  8000,
-  15000,
-]);
+export const WS_RECONNECT_SCHEDULE_MS = Object.freeze([500, 1000, 2000, 4000, 8000, 15000]);
 
 export const MAX_WS_RECONNECT_DELAY_MS = 15000;
 
@@ -44,10 +29,6 @@ export class ReconnectionManager {
     return this.activeTimerId !== null;
   }
 
-  /**
-   * Schedules a reconnection attempt using exponential backoff.
-   * Prevents duplicate reconnection timers if one is already scheduled.
-   */
   schedule(onReconnect) {
     if (this.activeTimerId !== null) {
       return {
@@ -76,17 +57,11 @@ export class ReconnectionManager {
     };
   }
 
-  /**
-   * Resets retry delay and cancels any pending timer after a successful reconnection.
-   */
   reset() {
     this.cancel();
     this.attempt = 0;
   }
 
-  /**
-   * Cancels any pending reconnection timer without resetting the attempt counter.
-   */
   cancel() {
     if (this.activeTimerId !== null) {
       this.clearTimer(this.activeTimerId);

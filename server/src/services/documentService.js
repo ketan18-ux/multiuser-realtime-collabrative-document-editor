@@ -1,18 +1,13 @@
-import { DOCUMENT_DEFAULT_TITLE, canEditDocument, canDeleteDocument } from '@collab-editor/shared/constants';
+import {
+  DOCUMENT_DEFAULT_TITLE,
+  PERMISSIONS,
+  canEditDocument,
+  canDeleteDocument,
+} from '@collab-editor/shared/constants';
 import { HttpError } from '../utils/httpError.js';
 import { newId, isUuid } from '../utils/ids.js';
 import { RgaEngine } from '../engines/e3/rga/rgaEngine.js';
 
-/**
- * Document business logic and access control. Controllers call this service;
- * the service talks to the database only through the adapter interface.
- *
- * Access rules:
- *  - owner : read, update, delete   (documents.owner_id)
- *  - edit  : read, update           (document_members.permission_level)
- *  - view  : read                   (document_members.permission_level)
- *  - anyone else receives 404 so document ids cannot be probed.
- */
 export function createDocumentService({ db }) {
   async function getAccessibleDocument(userId, documentId) {
     if (!isUuid(documentId)) throw HttpError.notFound('Document not found.');
@@ -113,7 +108,6 @@ export function createDocumentService({ db }) {
     return enrichDocument(document);
   }
 
-  /** Applies a partial (PATCH) or full (PUT) update; `changes` holds already-validated fields. */
   async function updateDocument(userId, documentId, changes) {
     const document = await getAccessibleDocument(userId, documentId);
     if (!canEditDocument(document.permission)) {
@@ -124,12 +118,15 @@ export function createDocumentService({ db }) {
     let preloadedOps = null;
     let preloadedVV = null;
 
-    // If the client submitted CRDT RGA operations, merge only newly unseen ops additively
     if (Array.isArray(incomingOps) && incomingOps.length > 0 && db.ops?.appendBatch) {
       let existingOps = await db.ops.listForDocument(documentId);
       const opsToInsert = [];
 
-      if (existingOps.length === 0 && typeof document.content === 'string' && document.content.length > 0) {
+      if (
+        existingOps.length === 0 &&
+        typeof document.content === 'string' &&
+        document.content.length > 0
+      ) {
         const seedEngine = new RgaEngine({ docId: documentId });
         const seedOps = seedEngine.seedFromText(document.content);
         opsToInsert.push(...seedOps);
@@ -197,11 +194,87 @@ export function createDocumentService({ db }) {
         userId: targetUser.id,
         permissionLevel: perm,
       });
-    } catch {
-      // Already a member — return current member list
+    } catch {}
+    const enriched = await attachMembers(document);
+    return enriched.members || [];
+  }
+
+  async function updateMemberPermission(
+    userId,
+    documentId,
+    targetUserId,
+    { permissionLevel } = {},
+  ) {
+    const document = await getAccessibleDocument(userId, documentId);
+    if (document.permission !== PERMISSIONS.OWNER) {
+      throw HttpError.forbidden('Only the owner can change collaborator permissions.');
+    }
+    if (targetUserId === document.ownerId) {
+      throw HttpError.badRequest('Cannot change the owner permission.');
+    }
+    const perm = permissionLevel === 'view' ? 'view' : 'edit';
+    const updated = await db.members.updatePermission({
+      documentId,
+      userId: targetUserId,
+      permissionLevel: perm,
+    });
+    if (!updated) {
+      throw HttpError.notFound('Collaborator not found on this document.');
     }
     const enriched = await attachMembers(document);
     return enriched.members || [];
+  }
+
+  async function removeMember(userId, documentId, targetUserId) {
+    const document = await getAccessibleDocument(userId, documentId);
+    const isSelf = userId === targetUserId;
+    if (document.permission !== PERMISSIONS.OWNER && !isSelf) {
+      throw HttpError.forbidden('Only the owner can remove collaborators.');
+    }
+    if (targetUserId === document.ownerId) {
+      throw HttpError.badRequest('Cannot remove the document owner.');
+    }
+    const removed = await db.members.remove({ documentId, userId: targetUserId });
+    if (!removed) {
+      throw HttpError.notFound('Collaborator not found on this document.');
+    }
+    const enriched = await attachMembers(document);
+    return enriched.members || [];
+  }
+
+  async function listSnapshots(userId, documentId) {
+    await getAccessibleDocument(userId, documentId);
+    return db.snapshots.listForDocument(documentId);
+  }
+
+  async function createSnapshot(userId, documentId, { label = null } = {}) {
+    const document = await getAccessibleDocument(userId, documentId);
+    if (!canEditDocument(document.permission)) {
+      throw HttpError.forbidden('You do not have permission to create snapshots.');
+    }
+    return db.snapshots.create({
+      id: newId(),
+      documentId,
+      createdBy: userId,
+      title: document.title,
+      content: document.content ?? '',
+      label,
+    });
+  }
+
+  async function restoreSnapshot(userId, documentId, snapshotId) {
+    const document = await getAccessibleDocument(userId, documentId);
+    if (!canEditDocument(document.permission)) {
+      throw HttpError.forbidden('You do not have permission to restore snapshots.');
+    }
+    const snapshot = await db.snapshots.findById(snapshotId);
+    if (!snapshot || snapshot.documentId !== documentId) {
+      throw HttpError.notFound('Snapshot not found for this document.');
+    }
+    return updateDocument(userId, documentId, {
+      title: snapshot.title,
+      content: snapshot.content,
+    });
   }
 
   async function deleteDocument(userId, documentId) {
@@ -243,6 +316,11 @@ export function createDocumentService({ db }) {
     deleteDocument,
     listMembers,
     addMember,
+    updateMemberPermission,
+    removeMember,
+    listSnapshots,
+    createSnapshot,
+    restoreSnapshot,
     getMetrics,
   };
 }

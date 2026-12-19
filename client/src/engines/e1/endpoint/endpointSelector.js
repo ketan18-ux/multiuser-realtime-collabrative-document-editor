@@ -11,22 +11,6 @@ export const ENDPOINTS = Object.freeze({
   NONE: 'none',
 });
 
-/**
- * Hybrid Server Endpoint Selector (`local` vs `cloud` vs `none`).
- *
- * Rules (Sprint 1 Specification Section 3.3 & Section 10):
- *  1. A server is usable if its classification !== 'offline' (rank > 0).
- *  2. Prefer `local` when usable and its quality rank is not worse than `cloud`
- *     (`rank(local) >= rank(cloud)`).
- *  3. When both servers share the same usable rank (`rank(local) === rank(cloud)`):
- *     - Prefer `local` unless `local`'s measured RTT is significantly worse than `cloud`
- *       while currently already connected to `cloud`.
- *  4. Failover & Hysteresis:
- *     - Switch `local -> cloud` immediately as soon as `local` becomes `offline` while `cloud` is usable.
- *     - Switch `cloud -> local` only after `local` is usable and not worse than `cloud`
- *       for `requiredRecoverySamples` (default 2) consecutive evaluations, preventing rapid flapping.
- *  5. If neither `local` nor `cloud` is usable, select `none` (`mode = 'queue'`).
- */
 export class EndpointSelector {
   constructor({
     initialEndpoint = ENDPOINTS.LOCAL,
@@ -38,13 +22,6 @@ export class EndpointSelector {
     this.lastReason = 'initial_default';
   }
 
-  /**
-   * Evaluates current `local` and `cloud` states and selects the active endpoint.
-   *
-   * @param {object} params
-   * @param {{ classification: string, rttMs?: number | null }} params.local
-   * @param {{ classification: string, rttMs?: number | null }} params.cloud
-   */
   select({ local = {}, cloud = {} } = {}) {
     const previousEndpoint = this.currentEndpoint;
     const localClass = local.classification || NETWORK_QUALITY.OFFLINE;
@@ -59,16 +36,12 @@ export class EndpointSelector {
     let selected = this.currentEndpoint;
     let reason = '';
 
-    // Case 1: Both endpoints are offline
     if (!localUsable && !cloudUsable) {
       this.localRecoveryStreak = 0;
       selected = ENDPOINTS.NONE;
       reason = 'Both local and cloud servers are offline.';
-    }
-    // Case 2: Only local is usable
-    else if (localUsable && !cloudUsable) {
+    } else if (localUsable && !cloudUsable) {
       if (this.currentEndpoint === ENDPOINTS.CLOUD) {
-        // Cloud went down while local is usable -> immediate failover to local
         this.localRecoveryStreak = 0;
         selected = ENDPOINTS.LOCAL;
         reason = 'Cloud server is offline; failed over to local server.';
@@ -77,21 +50,16 @@ export class EndpointSelector {
         selected = ENDPOINTS.LOCAL;
         reason = 'Local server is available; cloud server is offline.';
       }
-    }
-    // Case 3: Only cloud is usable (local is offline) -> immediate fallback to cloud
-    else if (!localUsable && cloudUsable) {
+    } else if (!localUsable && cloudUsable) {
       this.localRecoveryStreak = 0;
       selected = ENDPOINTS.CLOUD;
       reason = 'Local server is unavailable; fell back to cloud server.';
-    }
-    // Case 4: Both local and cloud are usable
-    else {
-      const localRtt = typeof local.rttMs === 'number' && Number.isFinite(local.rttMs) ? local.rttMs : null;
-      const cloudRtt = typeof cloud.rttMs === 'number' && Number.isFinite(cloud.rttMs) ? cloud.rttMs : null;
+    } else {
+      const localRtt =
+        typeof local.rttMs === 'number' && Number.isFinite(local.rttMs) ? local.rttMs : null;
+      const cloudRtt =
+        typeof cloud.rttMs === 'number' && Number.isFinite(cloud.rttMs) ? cloud.rttMs : null;
 
-      // Is local not worse than cloud?
-      // Local must have rank >= cloudRank; if ranks are equal and both RTTs are measured,
-      // check whether cloud has a strictly much better RTT when local is degraded.
       const localRankNotWorse = localRank >= cloudRank;
       const localRttMuchWorse =
         localRank === cloudRank &&
@@ -103,7 +71,6 @@ export class EndpointSelector {
       const localPreferredNow = localRankNotWorse && !localRttMuchWorse;
 
       if (this.currentEndpoint === ENDPOINTS.CLOUD) {
-        // Currently on cloud: require 2 consecutive evaluations where local is not worse than cloud
         if (localPreferredNow) {
           this.localRecoveryStreak += 1;
           if (this.localRecoveryStreak >= this.requiredRecoverySamples) {
@@ -123,7 +90,6 @@ export class EndpointSelector {
               : `Cloud server has significantly lower RTT (${cloudRtt}ms vs ${localRtt}ms).`;
         }
       } else {
-        // Currently on local (or none): keep local if it is not worse than cloud
         this.localRecoveryStreak = 0;
         if (localPreferredNow) {
           selected = ENDPOINTS.LOCAL;

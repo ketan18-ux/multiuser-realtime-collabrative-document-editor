@@ -1,18 +1,7 @@
-/**
- * Version Vector implementation for E3 (Delta & Conflict Resolution Engine).
- *
- * Tracks the highest CONTIGUOUS sequence number (`max_seq`) applied per site/replica,
- * while also buffering any out-of-order sequence numbers above the contiguous watermark
- * so that as soon as a gap is filled, the contiguous watermark advances automatically.
- *
- * Example JSON representation:
- *   { "replicaA": 10, "replicaB": 7, "replicaC": 4 }
- */
 export class VersionVector {
   constructor(initial = {}) {
-    /** @type {Map<string, number>} siteId -> highest contiguous seq */
     this.vector = new Map();
-    /** @type {Map<string, Set<number>>} siteId -> out-of-order seqs > contiguous watermark */
+
     this.outOfOrder = new Map();
 
     if (initial instanceof VersionVector) {
@@ -35,16 +24,10 @@ export class VersionVector {
     return new VersionVector(obj);
   }
 
-  /**
-   * Returns the highest contiguous sequence number for `site` (0 if unknown).
-   */
   get(site) {
     return this.vector.get(site) ?? 0;
   }
 
-  /**
-   * Explicitly sets the contiguous watermark for `site` (used when loading from DB).
-   */
   setWatermark(site, maxSeq) {
     if (typeof site !== 'string' || site.trim().length === 0) {
       throw new Error('site must be a non-empty string.');
@@ -68,13 +51,6 @@ export class VersionVector {
     return this.get(site);
   }
 
-  /**
-   * Records that operation `(site, seq)` has been applied.
-   * - If `seq === current + 1`, advances the contiguous watermark and drains any
-   *   subsequent contiguous sequence numbers that arrived earlier.
-   * - If `seq > current + 1`, remembers `seq` in `outOfOrder` until the gap is filled.
-   * Returns the updated contiguous watermark for `site`.
-   */
   record(site, seq) {
     if (typeof site !== 'string' || site.trim().length === 0) {
       throw new Error('site must be a non-empty string.');
@@ -121,19 +97,12 @@ export class VersionVector {
     }
   }
 
-  /**
-   * Returns true if `(site, seq)` is covered by the contiguous watermark or buffered.
-   */
   hasSeen(site, seq, { contiguousOnly = true } = {}) {
     if (seq <= this.get(site)) return true;
     if (contiguousOnly) return false;
     return this.outOfOrder.get(site)?.has(seq) ?? false;
   }
 
-  /**
-   * Merges another version vector (or plain object) into this one by taking the
-   * component-wise maximum of contiguous sequence numbers.
-   */
   merge(other) {
     const otherVV = other instanceof VersionVector ? other : new VersionVector(other);
     for (const [site, seq] of otherVV.vector.entries()) {
@@ -144,13 +113,6 @@ export class VersionVector {
     return this;
   }
 
-  /**
-   * Compares this version vector with `other`:
-   *  - `'equal'`        : identical watermarks for all sites
-   *  - `'dominates'`    : this >= other for all sites, and > for at least one site
-   *  - `'dominated_by'` : this <= other for all sites, and < for at least one site
-   *  - `'concurrent'`   : this has newer ops for some site(s) and other has newer ops for other site(s)
-   */
   compare(other) {
     const otherVV = other instanceof VersionVector ? other : new VersionVector(other);
     const sites = new Set([...this.vector.keys(), ...otherVV.vector.keys()]);
@@ -171,10 +133,6 @@ export class VersionVector {
     return 'concurrent';
   }
 
-  /**
-   * Given a peer's version vector `peerVV`, identifies which operations this replica
-   * has that the peer is missing (` { site, fromSeq, toSeq } `).
-   */
   getMissingRangesForPeer(peerVV) {
     const peer = peerVV instanceof VersionVector ? peerVV : new VersionVector(peerVV);
     const ranges = [];
@@ -191,19 +149,11 @@ export class VersionVector {
     return ranges;
   }
 
-  /**
-   * Given a remote version vector `remoteVV`, identifies which sequence ranges this
-   * replica is missing from the remote peer.
-   */
   getMissingRangesFromPeer(remoteVV) {
     const remote = remoteVV instanceof VersionVector ? remoteVV : new VersionVector(remoteVV);
     return remote.getMissingRangesForPeer(this);
   }
 
-  /**
-   * Filters an iterable of operations, returning only those operations not yet
-   * covered by `peerVV`'s contiguous watermark (`op.id.seq > peerVV.get(op.id.site)`).
-   */
   static filterOpsForPeer(operations, peerVV) {
     const peer = peerVV instanceof VersionVector ? peerVV : new VersionVector(peerVV);
     const missing = [];

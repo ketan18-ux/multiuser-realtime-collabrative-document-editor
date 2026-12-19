@@ -10,10 +10,6 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Centralized HTTP request helper. Always sends HTTP-only session cookies
- * (`credentials: 'include'`) and normalises API errors into ApiError.
- */
 export async function apiRequest(path, { method = 'GET', body, signal, headers = {} } = {}) {
   const url = `${API_BASE}${path}`;
   const init = {

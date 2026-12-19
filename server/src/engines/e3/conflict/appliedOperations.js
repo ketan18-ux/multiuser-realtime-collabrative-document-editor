@@ -1,9 +1,5 @@
 import { opKey } from '../rga/rgaNode.js';
 
-/**
- * Tracks all operation IDs (`"site:seq"`) that have already been applied to a replica.
- * Guarantees idempotency when the same operation or delta batch is delivered multiple times.
- */
 export class AppliedOperations {
   constructor(initialKeys = []) {
     this.appliedSet = new Set(initialKeys);

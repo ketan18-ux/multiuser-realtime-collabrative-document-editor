@@ -8,7 +8,11 @@ import {
   getPasswordStrength,
   normalizeEmail,
 } from '@collab-editor/shared/validation';
-import { canEditDocument, canDeleteDocument, canReadDocument } from '@collab-editor/shared/constants';
+import {
+  canEditDocument,
+  canDeleteDocument,
+  canReadDocument,
+} from '@collab-editor/shared/constants';
 import { parseCookieHeader } from '../../server/src/utils/cookies.js';
 
 describe('shared validation', () => {
@@ -45,9 +49,17 @@ describe('shared validation', () => {
 
   it('checks password confirmation when requested', () => {
     const base = { name: 'Valid Name', email: 'a@b.co', password: 'Str0ngPass' };
-    expect(validateRegistration({ ...base, confirmPassword: 'Str0ngPass' }, { requireConfirmation: true })).toEqual({});
     expect(
-      validateRegistration({ ...base, confirmPassword: 'Different1' }, { requireConfirmation: true }).confirmPassword,
+      validateRegistration(
+        { ...base, confirmPassword: 'Str0ngPass' },
+        { requireConfirmation: true },
+      ),
+    ).toEqual({});
+    expect(
+      validateRegistration(
+        { ...base, confirmPassword: 'Different1' },
+        { requireConfirmation: true },
+      ).confirmPassword,
     ).toMatch(/do not match/);
   });
 
@@ -58,7 +70,7 @@ describe('shared validation', () => {
       false,
     ]);
     expect([canEditDocument('edit'), canDeleteDocument('edit')]).toEqual([true, false]);
-    expect(canReadDocument('viewer')).toBe(false); // legacy values are no longer valid
+    expect(canReadDocument('viewer')).toBe(false);
     expect([canEditDocument('owner'), canDeleteDocument('owner')]).toEqual([true, true]);
     expect(canReadDocument(null)).toBe(false);
   });

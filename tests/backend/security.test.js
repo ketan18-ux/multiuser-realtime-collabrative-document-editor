@@ -45,10 +45,14 @@ describe('Security middleware', () => {
     const { app } = await make({ rateLimit: { windowMs: 60_000, max: 3 } });
     const email = uniqueEmail('limited');
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const response = await request(app).post('/api/auth/login').send({ email, password: 'Wrong1Password' });
+      const response = await request(app)
+        .post('/api/auth/login')
+        .send({ email, password: 'Wrong1Password' });
       expect(response.status).toBe(401);
     }
-    const blocked = await request(app).post('/api/auth/login').send({ email, password: 'Wrong1Password' });
+    const blocked = await request(app)
+      .post('/api/auth/login')
+      .send({ email, password: 'Wrong1Password' });
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe('RATE_LIMITED');
   });
@@ -109,7 +113,10 @@ describe('Configuration', () => {
   it('selects the database adapter from DB_CLIENT', () => {
     process.env.DB_CLIENT = 'postgres';
     process.env.DATABASE_URL = 'postgres://user:pass@localhost:5432/db';
-    expect(loadConfig().database).toMatchObject({ client: 'postgres', postgresUrl: process.env.DATABASE_URL });
+    expect(loadConfig().database).toMatchObject({
+      client: 'postgres',
+      postgresUrl: process.env.DATABASE_URL,
+    });
 
     process.env.DB_CLIENT = 'sqlite';
     expect(loadConfig().database.client).toBe('sqlite');

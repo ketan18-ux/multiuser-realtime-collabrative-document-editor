@@ -64,8 +64,8 @@ export function LandingPage() {
               className="animate-fade-up mt-5 text-lg leading-relaxed text-[#6B503B] dark:text-slate-300"
               style={{ animationDelay: '80ms' }}
             >
-              {APP_TAGLINE}. Create, organize, and edit team documents in a distraction-free
-              editor backed by SQLite, PostgreSQL, and browser-side IndexedDB caching.
+              {APP_TAGLINE}. Create, organize, and edit team documents in a distraction-free editor
+              backed by SQLite, PostgreSQL, and browser-side IndexedDB caching.
             </p>
             <div
               className="animate-fade-up mt-8 flex flex-wrap items-center justify-center gap-3"
@@ -135,7 +135,9 @@ export function LandingPage() {
             <Logo size="sm" />
             <span>· Collaborative Multi-User Document Editor</span>
           </div>
-          <p>© {new Date().getFullYear()} {APP_NAME}. All rights reserved.</p>
+          <p>
+            © {new Date().getFullYear()} {APP_NAME}. All rights reserved.
+          </p>
         </div>
       </footer>
     </div>

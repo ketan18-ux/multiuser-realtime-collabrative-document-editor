@@ -13,9 +13,7 @@ export function AuthProvider({ children }) {
   const persistCachedUser = useCallback(async (nextUser) => {
     try {
       await setPreference(CACHED_USER_KEY, nextUser ?? null);
-    } catch {
-      // Ignore IndexedDB errors in restricted contexts
-    }
+    } catch {}
   }, []);
 
   const refreshSession = useCallback(async () => {
@@ -26,8 +24,6 @@ export function AuthProvider({ children }) {
       await persistCachedUser(currentUser);
       return currentUser;
     } catch (error) {
-      // If the request failed purely because the network/server is unreachable (offline reload),
-      // restore the last authenticated user from IndexedDB so offline document recovery works.
       if (error?.status === 0 || error?.code === 'NETWORK_ERROR') {
         const cachedUser = await getPreference(CACHED_USER_KEY, null);
         if (cachedUser) {

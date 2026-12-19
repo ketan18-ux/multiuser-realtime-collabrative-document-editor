@@ -38,13 +38,11 @@ describe('E2 IndexedDB Storage (Tests 1–7)', () => {
     expect(res1.record.seq).toBe(1);
     expect(res1.record.ts).toBe(1);
 
-    // Persisting the exact same operation again is detected as a duplicate
     const dupRes = await e2.persistOperation('doc-1', op1);
     expect(dupRes.persisted).toBe(true);
     expect(dupRes.duplicate).toBe(true);
     expect(persistedEvents).toHaveLength(1);
 
-    // Batch persist with one existing op and one new op
     const batchRes = await e2.persistOperations('doc-1', [op1, op2]);
     expect(batchRes.persistedCount).toBe(1);
     expect(batchRes.duplicateCount).toBe(1);
@@ -111,7 +109,6 @@ describe('E2 IndexedDB Storage (Tests 1–7)', () => {
       versionVector: { siteA: 13 },
     });
 
-    // Operation log remains intact alongside the snapshot
     const storedOps = await e2.storage.getOperationsForDocument('doc-snap');
     expect(storedOps).toHaveLength(13);
   });

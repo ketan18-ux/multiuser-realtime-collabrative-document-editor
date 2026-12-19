@@ -18,6 +18,7 @@ import {
   indentUnit,
 } from '@codemirror/language';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
+import { remoteCursorsExtension } from './remoteCursorsExtension.js';
 
 export const editorCompartments = {
   theme: new Compartment(),
@@ -28,16 +29,8 @@ export const editorCompartments = {
   external: new Compartment(),
 };
 
-/**
- * Annotation marking programmatic / remote CRDT patches so the local change listener
- * does not re-emit them as local edits.
- */
 export const REMOTE_EDIT_ANNOTATION = Annotation.define();
 
-/**
- * Extracts normalized `{ from, to, insert }` change sets from a CodeMirror 6 ViewUpdate.
- * This provides the clean interface between CodeMirror 6 and E3's `applyLocalChangeSet`.
- */
 export function extractChangeSets(update) {
   if (!update?.docChanged) return [];
   const changes = [];
@@ -48,9 +41,7 @@ export function extractChangeSets(update) {
       insert: inserted.toString(),
     });
   });
-  // `fromA`/`toA` are expressed in the ORIGINAL document's coordinates. Returning the
-  // changes in descending position order lets callers apply them one after another
-  // without earlier changes shifting the offsets of later ones.
+
   return changes.reverse();
 }
 
@@ -80,7 +71,9 @@ export function createThemeExtension({ dark = false, fontSize = 15 } = {}) {
         backgroundColor: dark ? 'rgba(30, 41, 59, 0.65)' : 'rgba(207, 199, 187, 0.6)',
       },
       '.cm-selectionBackground, ::selection': {
-        backgroundColor: dark ? 'rgba(59, 130, 246, 0.32) !important' : 'rgba(137, 106, 85, 0.24) !important',
+        backgroundColor: dark
+          ? 'rgba(59, 130, 246, 0.32) !important'
+          : 'rgba(137, 106, 85, 0.24) !important',
       },
       '.cm-cursor': {
         borderLeftColor: dark ? '#60a5fa' : '#896a55',
@@ -91,13 +84,6 @@ export function createThemeExtension({ dark = false, fontSize = 15 } = {}) {
   );
 }
 
-/**
- * Builds the baseline CodeMirror 6 extension stack.
- *
- * Future engines (E3 CRDT delta observer, E4 remote presence/cursors) can be
- * appended via `extraExtensions` or reconfigured through `editorCompartments.external`
- * without altering the editor component or page layout.
- */
 export function buildEditorExtensions({
   dark = false,
   fontSize = 15,
@@ -108,11 +94,18 @@ export function buildEditorExtensions({
   placeholderText = 'Start writing your document…',
   onDocChange,
   onLocalChangeSets,
+  onSelectionChange,
   extraExtensions = [],
 } = {}) {
   const updateListener = EditorView.updateListener.of((update) => {
+    if (update.selectionSet && onSelectionChange) {
+      const { anchor, head } = update.state.selection.main;
+      onSelectionChange({ anchor, head });
+    }
     if (!update.docChanged) return;
-    const isRemote = update.transactions.some((tr) => Boolean(tr.annotation(REMOTE_EDIT_ANNOTATION)));
+    const isRemote = update.transactions.some((tr) =>
+      Boolean(tr.annotation(REMOTE_EDIT_ANNOTATION)),
+    );
     const nextDoc = update.state.doc.toString();
     if (onDocChange) {
       onDocChange(nextDoc, update);
@@ -140,8 +133,12 @@ export function buildEditorExtensions({
     editorCompartments.theme.of(createThemeExtension({ dark, fontSize })),
     editorCompartments.lineNumbers.of(showLineNumbers ? lineNumbers() : []),
     editorCompartments.wordWrap.of(wordWrap ? EditorView.lineWrapping : []),
-    editorCompartments.tabSize.of([EditorState.tabSize.of(tabSize), indentUnit.of(' '.repeat(tabSize))]),
+    editorCompartments.tabSize.of([
+      EditorState.tabSize.of(tabSize),
+      indentUnit.of(' '.repeat(tabSize)),
+    ]),
     editorCompartments.readOnly.of(EditorState.readOnly.of(readOnly)),
+    remoteCursorsExtension(),
     editorCompartments.external.of(extraExtensions),
     updateListener,
   ];

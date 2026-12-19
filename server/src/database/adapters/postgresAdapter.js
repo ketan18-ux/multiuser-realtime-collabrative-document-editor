@@ -4,14 +4,8 @@ import { DatabaseConflictError, escapeLikePattern, PREVIEW_LENGTH } from '../dat
 
 const { Pool } = pg;
 
-// Arbitrary constant used with pg_advisory_lock so concurrent server instances
-// never run migrations at the same time.
 const MIGRATION_LOCK_ID = 727_401;
 
-/**
- * PostgreSQL implementation of the database interface (see ../database.js).
- * Exposes exactly the same methods and return shapes as the SQLite adapter.
- */
 export function createPostgresAdapter({ connectionString, ssl = false, max = 10 }) {
   if (!connectionString) {
     throw new Error('DATABASE_URL must be set when DB_CLIENT=postgres.');
@@ -22,7 +16,7 @@ export function createPostgresAdapter({ connectionString, ssl = false, max = 10 
     max,
     ssl: ssl ? { rejectUnauthorized: false } : undefined,
   });
-  // Errors on idle clients (e.g. the server restarting) must not crash the process.
+
   pool.on('error', (error) => {
     console.error('[postgres] idle client error:', error.message);
   });
@@ -40,8 +34,6 @@ export function createPostgresAdapter({ connectionString, ssl = false, max = 10 
       throw error;
     }
   }
-
-  // ---------------------------------------------------------------- mapping
 
   const mapUser = (row, { includePasswordHash = false } = {}) => {
     if (!row) return null;
@@ -121,8 +113,6 @@ export function createPostgresAdapter({ connectionString, ssl = false, max = 10 
       LEFT JOIN document_members m ON m.document_id = d.id AND m.user_id = $2
      WHERE d.id = $1`;
 
-  // ---------------------------------------------------------------- adapter
-
   return {
     dialect: 'postgres',
 
@@ -142,10 +132,10 @@ export function createPostgresAdapter({ connectionString, ssl = false, max = 10 
           await client.query('BEGIN');
           try {
             await client.query(migration.sql);
-            await client.query('INSERT INTO schema_migrations (version, applied_at) VALUES ($1, $2)', [
-              migration.version,
-              now(),
-            ]);
+            await client.query(
+              'INSERT INTO schema_migrations (version, applied_at) VALUES ($1, $2)',
+              [migration.version, now()],
+            );
             await client.query('COMMIT');
             appliedNow.push(migration.version);
           } catch (error) {
@@ -304,6 +294,20 @@ export function createPostgresAdapter({ connectionString, ssl = false, max = 10 
           email: row.email,
         }));
       },
+      async updatePermission({ documentId, userId, permissionLevel }) {
+        const { rowCount } = await query(
+          `UPDATE document_members SET permission_level = $1 WHERE document_id = $2 AND user_id = $3`,
+          [permissionLevel, documentId, userId],
+        );
+        return rowCount > 0;
+      },
+      async remove({ documentId, userId }) {
+        const { rowCount } = await query(
+          `DELETE FROM document_members WHERE document_id = $1 AND user_id = $2`,
+          [documentId, userId],
+        );
+        return rowCount > 0;
+      },
     },
 
     ops: {
@@ -320,7 +324,6 @@ export function createPostgresAdapter({ connectionString, ssl = false, max = 10 
           const touchedSites = new Set();
           const receivedAt = now();
 
-          // Bulk insert in chunks of 200 operations per SQL statement to minimize round-trips to Cloud DB
           const CHUNK_SIZE = 200;
           for (let start = 0; start < ops.length; start += CHUNK_SIZE) {
             const chunk = ops.slice(start, start + CHUNK_SIZE);
@@ -488,6 +491,69 @@ export function createPostgresAdapter({ connectionString, ssl = false, max = 10 
           [docId, limit],
         );
         return rows.map(mapMetric);
+      },
+    },
+
+    snapshots: {
+      async create({ id, documentId, createdBy = null, title, content, label = null }) {
+        const createdAt = now();
+        await query(
+          `INSERT INTO document_snapshots (id, document_id, created_by, title, content, label, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [id, documentId, createdBy, title, content, label, createdAt],
+        );
+        return this.findById(id);
+      },
+      async listForDocument(documentId, { limit = 50 } = {}) {
+        const { rows } = await query(
+          `SELECT s.id, s.document_id, s.created_by, s.title, s.content, s.label, s.created_at,
+                  u.name AS created_by_name
+             FROM document_snapshots s
+             LEFT JOIN users u ON u.id = s.created_by
+            WHERE s.document_id = $1
+            ORDER BY s.created_at DESC, s.id DESC
+            LIMIT $2`,
+          [documentId, limit],
+        );
+        return rows.map((row) => ({
+          id: row.id,
+          documentId: row.document_id,
+          createdBy: row.created_by,
+          createdByName: row.created_by_name || null,
+          title: row.title,
+          content: row.content,
+          label: row.label,
+          createdAt: toIso(row.created_at),
+        }));
+      },
+      async findById(snapshotId) {
+        const { rows } = await query(
+          `SELECT s.id, s.document_id, s.created_by, s.title, s.content, s.label, s.created_at,
+                  u.name AS created_by_name
+             FROM document_snapshots s
+             LEFT JOIN users u ON u.id = s.created_by
+            WHERE s.id = $1`,
+          [snapshotId],
+        );
+        const row = rows[0];
+        return row
+          ? {
+              id: row.id,
+              documentId: row.document_id,
+              createdBy: row.created_by,
+              createdByName: row.created_by_name || null,
+              title: row.title,
+              content: row.content,
+              label: row.label,
+              createdAt: toIso(row.created_at),
+            }
+          : null;
+      },
+      async delete(snapshotId) {
+        const { rowCount } = await query(`DELETE FROM document_snapshots WHERE id = $1`, [
+          snapshotId,
+        ]);
+        return rowCount > 0;
       },
     },
   };

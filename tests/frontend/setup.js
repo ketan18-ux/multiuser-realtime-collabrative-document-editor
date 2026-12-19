@@ -20,9 +20,12 @@ if (!window.matchMedia) {
   });
 }
 
-// CodeMirror relies on getBoundingClientRect / Range.getClientRects in jsdom
 if (typeof Range !== 'undefined' && !Range.prototype.getClientRects) {
-  Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
+  Range.prototype.getClientRects = () => ({
+    length: 0,
+    item: () => null,
+    [Symbol.iterator]: [][Symbol.iterator],
+  });
   Range.prototype.getBoundingClientRect = () => ({
     x: 0,
     y: 0,

@@ -1,18 +1,8 @@
 import { NETWORK_THRESHOLDS } from '../classifier/networkClassifier.js';
 
-export const DEFAULT_BLOB_PROBE_BYTES = 20480; // 20 KB
+export const DEFAULT_BLOB_PROBE_BYTES = 20480;
 export const MIN_VALID_THROUGHPUT_BYTES = 256;
 
-/**
- * Measures Round-Trip Time (RTT) and Downlink Throughput (Mbps) against a target
- * server endpoint (`local` or `cloud`).
- *
- * Clearly distinguishes:
- *  - Measured RTT (`rttMs`)
- *  - Measured throughput (`downlinkMbps`, `throughputSource: 'measured'`)
- *  - Browser-estimated network information (`browserEstimate`)
- *  - Missing measurements (`downlinkMbps: null`, `throughputSource: 'unavailable'`)
- */
 export class NetworkProber {
   constructor({
     fetchImpl = (...args) => globalThis.fetch(...args),
@@ -32,10 +22,6 @@ export class NetworkProber {
     this.blobSizeBytes = blobSizeBytes;
   }
 
-  /**
-   * Reads optional browser Network Information API hint without ever treating it
-   * as an actual measured throughput value.
-   */
   getBrowserNetworkEstimate() {
     const conn = typeof navigator !== 'undefined' ? navigator.connection : null;
     if (!conn) return null;
@@ -43,15 +29,11 @@ export class NetworkProber {
       effectiveType: conn.effectiveType ?? null,
       estimatedDownlinkMbps:
         typeof conn.downlink === 'number' && Number.isFinite(conn.downlink) ? conn.downlink : null,
-      estimatedRttMs:
-        typeof conn.rtt === 'number' && Number.isFinite(conn.rtt) ? conn.rtt : null,
+      estimatedRttMs: typeof conn.rtt === 'number' && Number.isFinite(conn.rtt) ? conn.rtt : null,
       saveData: Boolean(conn.saveData),
     };
   }
 
-  /**
-   * Executes a fetch with a strict timeout (default 5,000 ms).
-   */
   async #fetchWithTimeout(url, options = {}, timeoutMs = this.timeoutMs) {
     const controller = new AbortController();
     let timedOut = false;
@@ -73,7 +55,11 @@ export class NetworkProber {
       });
       return { response, timedOut: false };
     } catch (error) {
-      if (timedOut || error?.name === 'AbortError' || /timeout|aborted/i.test(error?.message || '')) {
+      if (
+        timedOut ||
+        error?.name === 'AbortError' ||
+        /timeout|aborted/i.test(error?.message || '')
+      ) {
         return { response: null, timedOut: true, error };
       }
       return { response: null, timedOut: false, error };
@@ -82,9 +68,6 @@ export class NetworkProber {
     }
   }
 
-  /**
-   * Measures RTT in milliseconds using the lightweight health-check endpoint (`/api/health`).
-   */
   async measureRtt(baseUrl = '') {
     const separator = this.healthPath.includes('?') ? '&' : '?';
     const url = `${baseUrl}${this.healthPath}${separator}t=${this.now()}`;
@@ -130,7 +113,6 @@ export class NetworkProber {
       };
     }
 
-    // Validate lightweight JSON health payload
     let body = null;
     try {
       body = await response.json();
@@ -168,13 +150,6 @@ export class NetworkProber {
     };
   }
 
-  /**
-   * Measures downlink throughput in Mbps by downloading a small probe payload
-   * (default 20 KB) and computing `(bytes * 8) / (elapsedSeconds * 1_000_000)`.
-   *
-   * Never fabricates a throughput value if the measurement fails, times out,
-   * or transfers an unreliably tiny payload.
-   */
   async measureThroughput(baseUrl = '', { sizeBytes = this.blobSizeBytes } = {}) {
     const url = `${baseUrl}${this.blobPath}?size=${sizeBytes}&t=${this.now()}`;
     const start = this.perfNow();
@@ -202,7 +177,9 @@ export class NetworkProber {
         timedOut: false,
         bytesTransferred: 0,
         elapsedMs: null,
-        error: error?.message || `Throughput probe failed with status ${response?.status ?? 'network_error'}.`,
+        error:
+          error?.message ||
+          `Throughput probe failed with status ${response?.status ?? 'network_error'}.`,
         measuredAt: this.now(),
       };
     }
@@ -231,7 +208,6 @@ export class NetworkProber {
 
     const elapsedMs = this.perfNow() - start;
 
-    // Reject invalid, zero-duration, or too-small payloads as unreliable
     if (
       !Number.isFinite(elapsedMs) ||
       elapsedMs <= 0 ||
@@ -277,9 +253,6 @@ export class NetworkProber {
     };
   }
 
-  /**
-   * Executes a combined probe against `baseUrl` (RTT probe + optional throughput probe).
-   */
   async probeServer(baseUrl = '', { measureDownlink = true } = {}) {
     const rttResult = await this.measureRtt(baseUrl);
     const browserEstimate = this.getBrowserNetworkEstimate();

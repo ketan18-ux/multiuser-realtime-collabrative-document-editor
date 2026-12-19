@@ -9,20 +9,14 @@ export {
   buildOpRecordKey,
   buildSyncStateKey,
 } from './storage/e2Storage.js';
-export {
-  CheckpointManager,
-  SYNC_STATUS,
-} from './checkpoints/checkpointManager.js';
+export { CheckpointManager, SYNC_STATUS } from './checkpoints/checkpointManager.js';
 export {
   RetryManager,
   RETRY_BACKOFF_SCHEDULE_MS,
   MAX_RETRY_DELAY_MS,
   computeRetryDelayMs,
 } from './retry/retryManager.js';
-export {
-  OperationQueue,
-  normalizeOpIdentifier,
-} from './queue/operationQueue.js';
+export { OperationQueue, normalizeOpIdentifier } from './queue/operationQueue.js';
 export {
   OfflineTracker,
   OFFLINE_FLAGS,

@@ -8,27 +8,23 @@ import { DatabaseConflictError } from '../database/databaseUtils.js';
 
 const JWT_ALGORITHM = 'HS256';
 
-/**
- * Authentication service: registration, credential verification and session
- * tokens. Independent of Express so the same token verification can be reused
- * by other transports (e.g. the WebSocket server planned for E4).
- */
 export function createAuthService({ db, config }) {
   const { auth } = config;
-  const allowedEmailSet = Array.isArray(auth.allowedEmails) && auth.allowedEmails.length > 0
-    ? new Set(auth.allowedEmails.map((e) => String(e).trim().toLowerCase()).filter(Boolean))
-    : null;
+  const allowedEmailSet =
+    Array.isArray(auth.allowedEmails) && auth.allowedEmails.length > 0
+      ? new Set(auth.allowedEmails.map((e) => String(e).trim().toLowerCase()).filter(Boolean))
+      : null;
 
   function assertEmailAllowed(email) {
     if (!allowedEmailSet) return;
     const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
     if (!allowedEmailSet.has(normalized)) {
-      throw HttpError.forbidden('This email address is not on the approved collaborator allowlist.');
+      throw HttpError.forbidden(
+        'This email address is not on the approved collaborator allowlist.',
+      );
     }
   }
 
-  // Hash used to keep response times similar when the email does not exist,
-  // which prevents account enumeration through timing.
   const dummyHashPromise = bcrypt.hash('timing-equaliser-password', auth.bcryptRounds);
 
   async function register({ name, email, password }) {
@@ -41,7 +37,6 @@ export function createAuthService({ db, config }) {
     try {
       return await db.users.create({ id: newId(), name, email, passwordHash });
     } catch (error) {
-      // Two concurrent registrations with the same email: the unique index wins.
       if (error instanceof DatabaseConflictError) throw emailInUseError();
       throw error;
     }
@@ -59,10 +54,6 @@ export function createAuthService({ db, config }) {
     return publicUser;
   }
 
-  /**
-   * Issues a signed JWT bound to a new server-side session.
-   * `remember` selects the long-lived TTL and a persistent cookie.
-   */
   async function createSession(user, { remember = false } = {}) {
     const sessionId = newId();
     const token = jwt.sign({ sub: user.id }, auth.jwtSecret, {
@@ -73,7 +64,11 @@ export function createAuthService({ db, config }) {
     });
     const { exp } = jwt.decode(token);
     const expiresAt = new Date(exp * 1000);
-    await db.sessions.create({ id: sessionId, userId: user.id, expiresAt: expiresAt.toISOString() });
+    await db.sessions.create({
+      id: sessionId,
+      userId: user.id,
+      expiresAt: expiresAt.toISOString(),
+    });
     return { token, sessionId, expiresAt, remember };
   }
 
@@ -87,10 +82,6 @@ export function createAuthService({ db, config }) {
     if (sessionId) await db.sessions.revoke(sessionId);
   }
 
-  /**
-   * Verifies a token's signature, expiry and server-side session state.
-   * Returns `{ user, session }` or throws a 401 HttpError.
-   */
   async function verifyToken(token) {
     if (!token || typeof token !== 'string') {
       throw HttpError.unauthorized();
@@ -103,7 +94,10 @@ export function createAuthService({ db, config }) {
       });
     } catch (error) {
       if (error instanceof jwt.TokenExpiredError) {
-        throw HttpError.unauthorized('Your session has expired. Please sign in again.', ERROR_CODES.SESSION_EXPIRED);
+        throw HttpError.unauthorized(
+          'Your session has expired. Please sign in again.',
+          ERROR_CODES.SESSION_EXPIRED,
+        );
       }
       throw HttpError.unauthorized('Invalid authentication token.');
     }
@@ -122,7 +116,10 @@ export function createAuthService({ db, config }) {
       session.revokedAt ||
       new Date(session.expiresAt).getTime() <= Date.now()
     ) {
-      throw HttpError.unauthorized('Your session has ended. Please sign in again.', ERROR_CODES.SESSION_EXPIRED);
+      throw HttpError.unauthorized(
+        'Your session has ended. Please sign in again.',
+        ERROR_CODES.SESSION_EXPIRED,
+      );
     }
 
     if (!user) {
@@ -131,7 +128,6 @@ export function createAuthService({ db, config }) {
     return { user, session };
   }
 
-  /** Authenticates a raw Cookie header (for non-Express transports such as WebSocket upgrades). */
   async function authenticateCookieHeader(cookieHeader) {
     const token = parseCookieHeader(cookieHeader)[auth.cookieName];
     return verifyToken(token);
@@ -149,7 +145,11 @@ export function createAuthService({ db, config }) {
 }
 
 function emailInUseError() {
-  return HttpError.conflict('An account with this email already exists.', ERROR_CODES.EMAIL_IN_USE, {
-    email: 'An account with this email already exists.',
-  });
+  return HttpError.conflict(
+    'An account with this email already exists.',
+    ERROR_CODES.EMAIL_IN_USE,
+    {
+      email: 'An account with this email already exists.',
+    },
+  );
 }

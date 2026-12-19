@@ -10,10 +10,6 @@ import { createTestContext, createTestConfig } from '../backend/helpers.js';
 import { connectDatabase, createDatabase } from '../../server/src/database/database.js';
 import { startPostgres, resetSchema } from './postgresHarness.js';
 
-/**
- * Runs the complete API + adapter contract + schema suites with DB_CLIENT=postgres.
- * Same tests as tests/backend/api.sqlite.test.js -> both configurations are verified.
- */
 let postgres;
 
 beforeAll(async () => {
@@ -24,7 +20,6 @@ afterAll(async () => {
 });
 
 function postgresDatabaseConfig() {
-  // The embedded engine multiplexes a single session, so keep the pool small.
   return {
     client: 'postgres',
     postgresUrl: postgres.url,
@@ -82,7 +77,7 @@ describeSyncSchema('postgres', {
   dialect: 'postgres',
   migrationsTableSql:
     'CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL)',
-  count: (n) => String(n), // pg returns bigint counts as strings
+  count: (n) => String(n),
   async freshRaw() {
     await resetSchema(postgres.url);
     return openRaw();

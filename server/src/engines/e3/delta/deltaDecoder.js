@@ -5,10 +5,6 @@ import {
 } from '../operations/operationValidator.js';
 import { getUtf8ByteLength } from './deltaEncoder.js';
 
-/**
- * Decodes and validates a delta payload (either a JSON string, a DELTA envelope object,
- * or a raw array of operations).
- */
 export function decodeDelta(
   rawPayload,
   { maxBatchSize = MAX_BATCH_OPERATIONS, enforceMaxBatch = true } = {},

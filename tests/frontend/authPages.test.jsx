@@ -40,7 +40,9 @@ describe('Landing, Register, Login & ProtectedRoute', () => {
 
   it('renders the landing page with offline editing and adaptive sync features', async () => {
     renderApp('/');
-    expect(await screen.findByRole('heading', { name: /collaborative document editing/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /collaborative document editing/i }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/offline editing/i)).toBeInTheDocument();
     expect(screen.getByText(/adaptive synchronization/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /login/i })).toBeInTheDocument();
@@ -49,7 +51,9 @@ describe('Landing, Register, Login & ProtectedRoute', () => {
 
   it('redirects unauthenticated users away from protected routes to /login', async () => {
     renderApp('/dashboard');
-    expect(await screen.findByRole('heading', { name: /sign in to your workspace/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /sign in to your workspace/i }),
+    ).toBeInTheDocument();
   });
 
   it('validates registration form and submits to backend', async () => {
@@ -110,7 +114,10 @@ describe('Landing, Register, Login & ProtectedRoute', () => {
         }
         return jsonResponse(200, {
           user: { id: 'u-1', name: 'Grace Hopper', email: body.email },
-          session: { expiresAt: new Date(Date.now() + 3600_000).toISOString(), remember: body.remember },
+          session: {
+            expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+            remember: body.remember,
+          },
         });
       }
       if (String(url).includes('/api/documents')) {

@@ -1,7 +1,6 @@
 import { loadConfig } from '../config/env.js';
 import { createDatabase } from './database.js';
 
-/** CLI entry point: `npm run db:migrate` applies pending migrations to the configured database. */
 const config = loadConfig();
 const db = createDatabase(config.database);
 
@@ -12,7 +11,9 @@ try {
   if (applied.length === 0) {
     console.log(`[migrate] ${target} is up to date.`);
   } else {
-    console.log(`[migrate] Applied ${applied.length} migration(s) to ${target}: ${applied.join(', ')}`);
+    console.log(
+      `[migrate] Applied ${applied.length} migration(s) to ${target}: ${applied.join(', ')}`,
+    );
   }
 } catch (error) {
   console.error('[migrate] Migration failed:', error.message);

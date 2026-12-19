@@ -31,15 +31,12 @@ describe('E2 Storage Failure Handling (Tests 35–39)', () => {
     const e3 = new RgaEngine({ docId: 'doc-fail', siteId: 'siteA' });
     const [op1] = e3.localInsert(0, 'A');
 
-    // Does NOT falsely claim the operation is persisted when storage fails
     await expect(e2.persistOperation('doc-fail', op1)).rejects.toBeInstanceOf(E2StorageError);
     expect(errors.length).toBeGreaterThanOrEqual(1);
     expect(errors[0].kind).toBe('transaction_failed');
 
-    // Preserved in temporary in-memory fallback buffer so edit is never lost
     expect(e2.storage.memoryFallbackOps.size).toBe(1);
 
-    // When storage recovers, flushing persists the buffered operation to IndexedDB
     shouldFail = false;
     const flushRes = await e2.storage.flushMemoryFallback();
     expect(flushRes.flushedCount).toBe(1);
@@ -69,10 +66,8 @@ describe('E2 Storage Failure Handling (Tests 35–39)', () => {
     const e3 = new RgaEngine({ docId: 'doc-quota', siteId: 'siteA' });
     const [op1, op2] = e3.localInsert(0, 'AB');
 
-    // First operation succeeds before quota is reached
     await e2.persistOperation('doc-quota', op1);
 
-    // Second operation hits QuotaExceededError
     quotaExceeded = true;
     const errors = [];
     e2.on(E2_EVENTS.STORAGE_ERROR, (evt) => errors.push(evt));
@@ -84,7 +79,6 @@ describe('E2 Storage Failure Handling (Tests 35–39)', () => {
     expect(errors[0].kind).toBe('quota_exceeded');
     expect(e2.storage.memoryFallbackOps.size).toBe(1);
 
-    // Existing persisted operations in IndexedDB are untouched (never cleared!)
     quotaExceeded = false;
     const stored = await e2.storage.getOperationsForDocument('doc-quota');
     expect(stored).toHaveLength(1);
@@ -145,20 +139,22 @@ describe('E2 Storage Failure Handling (Tests 35–39)', () => {
     const e3 = new RgaEngine({ docId: 'doc-cap', siteId: 'siteCap' });
     const [op1, op2, op3] = e3.localInsert(0, 'ABC');
 
-    await expect(e2.persistOperation('doc-cap', op1)).rejects.toMatchObject({ kind: 'unavailable' });
+    await expect(e2.persistOperation('doc-cap', op1)).rejects.toMatchObject({
+      kind: 'unavailable',
+    });
     expect(e2.getMemoryBufferStatus()).toEqual({ size: 1, max: 2, full: false });
 
-    await expect(e2.persistOperation('doc-cap', op2)).rejects.toMatchObject({ kind: 'unavailable' });
+    await expect(e2.persistOperation('doc-cap', op2)).rejects.toMatchObject({
+      kind: 'unavailable',
+    });
     expect(e2.getMemoryBufferStatus()).toEqual({ size: 2, max: 2, full: true });
     expect(events.some((e) => e.type === 'reached')).toBe(true);
 
-    // Next write exceeds cap -> throws memory_limit_exceeded without growing buffer past max
     await expect(e2.persistOperation('doc-cap', op3)).rejects.toMatchObject({
       kind: 'memory_limit_exceeded',
     });
     expect(e2.storage.memoryFallbackOps.size).toBe(2);
 
-    // Recover IndexedDB and flush -> clears fallback buffer and emits memoryLimitCleared
     storageBroken = false;
     const flushRes = await e2.flushMemoryFallback();
     expect(flushRes.flushedCount).toBe(2);

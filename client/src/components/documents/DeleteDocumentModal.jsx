@@ -24,12 +24,12 @@ export function DeleteDocumentModal({ document, onClose, onConfirm }) {
     <Modal open={Boolean(document)} onClose={onClose} title="Delete document">
       <p className="text-sm text-[#EADAC3] dark:text-slate-300">
         Are you sure you want to delete{' '}
-        <span className="font-semibold text-[#FFF7EB] dark:text-white">
-          “{document?.title}”
-        </span>
-        ? This action cannot be undone.
+        <span className="font-semibold text-[#FFF7EB] dark:text-white">“{document?.title}”</span>?
+        This action cannot be undone.
       </p>
-      {error && <p className="mt-3 text-sm font-medium text-[#FFC2BC] dark:text-red-400">{error}</p>}
+      {error && (
+        <p className="mt-3 text-sm font-medium text-[#FFC2BC] dark:text-red-400">{error}</p>
+      )}
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose} disabled={deleting}>
           Cancel

@@ -1,15 +1,8 @@
 import { MAX_BATCH_OPERATIONS } from '../../../../../server/src/engines/e3/operations/operationValidator.js';
-import {
-  QUEUE_STATES,
-  buildOpRecordKey,
-} from '../storage/e2Storage.js';
+import { QUEUE_STATES, buildOpRecordKey } from '../storage/e2Storage.js';
 import { CheckpointManager, SYNC_STATUS } from '../checkpoints/checkpointManager.js';
 import { E2_EVENTS } from '../events/e2EventEmitter.js';
 
-/**
- * Normalizes an operation identifier (`{ site, seq }`, full operation `{ id: { site, seq } }`,
- * or `"site:seq"` string) into `{ site, seq }`.
- */
 export function normalizeOpIdentifier(item) {
   if (!item) return null;
   if (typeof item === 'string') {
@@ -28,16 +21,6 @@ export function normalizeOpIdentifier(item) {
   return null;
 }
 
-/**
- * Per-document Operation Queue manager.
- *
- * Manages the full lifecycle of operations for both `local` and `cloud` servers:
- *   CREATED -> PERSISTED -> PENDING -> SENDING -> ACKNOWLEDGED
- *   and on failure: SENDING -> PENDING -> RETRY
- *
- * Never deletes or drops an operation acknowledged by only one server when the
- * other server still requires it.
- */
 export class OperationQueue {
   constructor({
     storage,
@@ -57,9 +40,6 @@ export class OperationQueue {
     return new Date(this.now()).toISOString();
   }
 
-  /**
-   * Returns true if `record` is still unacknowledged by `serverId` given `serverVV`.
-   */
   #isUnacknowledgedForServer(record, serverId, serverVV = {}) {
     const status = record.status?.[serverId] ?? QUEUE_STATES.PENDING;
     if (status === QUEUE_STATES.ACKNOWLEDGED) return false;
@@ -68,28 +48,18 @@ export class OperationQueue {
     return true;
   }
 
-  /**
-   * Persists a single E3 operation and enqueues it as PENDING for both `local` and `cloud`.
-   */
   async enqueueOperation(documentId, op, { userId = null } = {}) {
     const result = await this.storage.persistOperation(documentId, op, { userId });
     await this.#refreshCheckpointCounts(documentId, { userId });
     return result;
   }
 
-  /**
-   * Persists a batch of E3 operations transactionally and enqueues them as PENDING.
-   */
   async enqueueOperationsBatch(documentId, ops = [], { userId = null } = {}) {
     const result = await this.storage.persistOperationsBatch(documentId, ops, { userId });
     await this.#refreshCheckpointCounts(documentId, { userId });
     return result;
   }
 
-  /**
-   * Retrieves pending operations for `(documentId, serverId)` in causal/sequence order,
-   * respecting `maxBatchSize` (defaults to 200).
-   */
   async getPendingOperations(
     documentId,
     serverId = 'local',
@@ -119,10 +89,6 @@ export class OperationQueue {
     return pending;
   }
 
-  /**
-   * Returns the total count of unacknowledged operations (`pending` + `sending`)
-   * for `(documentId, serverId)`.
-   */
   async getPendingCount(documentId, serverId = 'local') {
     CheckpointManager.validateServerId(serverId);
     const [records, checkpoint] = await Promise.all([
@@ -139,12 +105,6 @@ export class OperationQueue {
     return count;
   }
 
-  /**
-   * Marks the specified operations (or the next batch of up to `maxBatchSize` pending
-   * operations if `operationIds` is omitted) as `SENDING` for `serverId`.
-   *
-   * Returns `{ operations, opKeys }` for E4 transport.
-   */
   async markOperationsSending(
     documentId,
     operationIds = null,
@@ -193,26 +153,10 @@ export class OperationQueue {
     };
   }
 
-  /**
-   * Processes a server acknowledgment for `(documentId, serverId)`.
-   *
-   * - Marks acknowledged operations as `ACKNOWLEDGED` for `serverId` ONLY.
-   * - Preserves operations as `PENDING` for the other server if the other server
-   *   has not acknowledged them yet.
-   * - Advances `serverId`'s VersionVector checkpoint.
-   * - Resets retry state for `(documentId, serverId)`.
-   */
-  async handleAcknowledgement(
-    documentId,
-    serverId,
-    acknowledgedOps = [],
-    serverVV = null,
-  ) {
+  async handleAcknowledgement(documentId, serverId, acknowledgedOps = [], serverVV = null) {
     CheckpointManager.validateServerId(serverId);
 
-    const ackIds = (acknowledgedOps || [])
-      .map(normalizeOpIdentifier)
-      .filter(Boolean);
+    const ackIds = (acknowledgedOps || []).map(normalizeOpIdentifier).filter(Boolean);
     const explicitKeySet = new Set(
       ackIds.map(({ site, seq }) => buildOpRecordKey(documentId, site, seq)),
     );
@@ -258,7 +202,6 @@ export class OperationQueue {
       });
     }
 
-    // Recompute remaining pending count for this server
     const updatedRecords = await this.storage.getOperationsForDocument(documentId);
     const currentCheckpoint = await this.checkpointManager.getCheckpoint(documentId, serverId);
     const mergedVV = { ...(currentCheckpoint.serverVersionVector || {}), ...(serverVV || {}) };
@@ -305,11 +248,6 @@ export class OperationQueue {
     };
   }
 
-  /**
-   * Handles a failed send attempt (`SENDING -> NETWORK_FAILURE -> PENDING -> RETRY`).
-   * Preserves operation identities unchanged, transitions operations back to `PENDING`,
-   * and schedules an exponential-backoff retry.
-   */
   async handleSendFailure(
     documentId,
     operationIds = [],
@@ -376,9 +314,6 @@ export class OperationQueue {
     };
   }
 
-  /**
-   * Returns the current synchronization checkpoint state for `(documentId, serverId)`.
-   */
   async getSyncState(documentId, serverId = 'local') {
     CheckpointManager.validateServerId(serverId);
     const checkpoint = await this.checkpointManager.getCheckpoint(documentId, serverId);
@@ -391,17 +326,11 @@ export class OperationQueue {
     return checkpoint;
   }
 
-  /**
-   * Restores pending operations for `documentId` after a page reload or browser restart:
-   * resets any interrupted `SENDING` operations back to `PENDING` for both `local` and `cloud`,
-   * refreshes checkpoint counts, and returns the restored operations.
-   */
   async restorePendingOperations(documentId) {
     const records = await this.storage.getOperationsForDocument(documentId);
     const stuckKeys = records
       .filter(
-        (r) =>
-          r.status?.local === QUEUE_STATES.SENDING || r.status?.cloud === QUEUE_STATES.SENDING,
+        (r) => r.status?.local === QUEUE_STATES.SENDING || r.status?.cloud === QUEUE_STATES.SENDING,
       )
       .map((r) => r.opKey);
 
@@ -413,11 +342,11 @@ export class OperationQueue {
           local:
             rec.status?.local === QUEUE_STATES.SENDING
               ? QUEUE_STATES.PENDING
-              : rec.status?.local ?? QUEUE_STATES.PENDING,
+              : (rec.status?.local ?? QUEUE_STATES.PENDING),
           cloud:
             rec.status?.cloud === QUEUE_STATES.SENDING
               ? QUEUE_STATES.PENDING
-              : rec.status?.cloud ?? QUEUE_STATES.PENDING,
+              : (rec.status?.cloud ?? QUEUE_STATES.PENDING),
         },
       }));
     }

@@ -4,9 +4,9 @@ import { getPreference, setPreference } from '../storage/indexedDB.js';
 const PreferencesContext = createContext(null);
 
 const DEFAULT_PREFERENCES = Object.freeze({
-  theme: 'system', // 'light' | 'dark' | 'system'
+  theme: 'system',
   editor: {
-    fontSize: 15, // px
+    fontSize: 15,
     lineNumbers: true,
     wordWrap: true,
     autosaveDelayMs: 1200,
@@ -34,7 +34,6 @@ function loadInitialPreferences() {
 export function PreferencesProvider({ children }) {
   const [preferences, setPreferences] = useState(loadInitialPreferences);
 
-  // Sync from IndexedDB on mount
   useEffect(() => {
     let active = true;
     getPreference('app_preferences', null).then((stored) => {
@@ -69,7 +68,6 @@ export function PreferencesProvider({ children }) {
     }
   }, [resolvedTheme]);
 
-  // Listen to OS theme changes when theme === 'system'
   useEffect(() => {
     if (preferences.theme !== 'system' || !window.matchMedia) return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -83,9 +81,7 @@ export function PreferencesProvider({ children }) {
   const persist = useCallback((next) => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
+    } catch {}
     setPreference('app_preferences', next).catch(() => {});
   }, []);
 

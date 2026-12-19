@@ -6,16 +6,13 @@ describe('E3 CRDT Conflict Resolution (Scenarios A–F)', () => {
     const userA = new RgaEngine({ siteId: 'siteA' });
     const userB = new RgaEngine({ siteId: 'siteB' });
 
-    // Shared initial text: "Hello World"
     const baseOps = userA.localInsert(0, 'Hello World');
     userB.applyOperations(baseOps);
 
-    // User A inserts "Dear " after "Hello " (index 6)
     const opsA = userA.localInsert(6, 'Dear ');
-    // User B concurrently inserts "!" at the end (index 11)
+
     const opsB = userB.localInsert(11, '!');
 
-    // Exchange deltas
     userA.applyOperations(opsB);
     userB.applyOperations(opsA);
 
@@ -30,7 +27,6 @@ describe('E3 CRDT Conflict Resolution (Scenarios A–F)', () => {
     const baseOps = userA.localInsert(0, 'AC');
     userB.applyOperations(baseOps);
 
-    // Both users concurrently insert at index 1 (right after 'A') with equal Lamport clock
     const opsA = userA.localInsert(1, '12');
     const opsB = userB.localInsert(1, '34');
 
@@ -38,7 +34,7 @@ describe('E3 CRDT Conflict Resolution (Scenarios A–F)', () => {
     userB.applyOperations(opsA);
 
     expect(userA.getText()).toBe(userB.getText());
-    // siteB > siteA, and opsB[1] is a causal child of opsB[0], so "34" stays together before "12"
+
     expect(userA.getText()).toBe('A3412C');
   });
 
@@ -49,15 +45,13 @@ describe('E3 CRDT Conflict Resolution (Scenarios A–F)', () => {
     const baseOps = userA.localInsert(0, 'Hello World');
     userB.applyOperations(baseOps);
 
-    // User A inserts "Brave " right after space (index 6)
     const opsA = userA.localInsert(6, 'Brave ');
-    // User B concurrently deletes " World" (index 5, count 6 — including the space anchor!)
+
     const opsB = userB.localDelete(5, 6);
 
     userA.applyOperations(opsB);
     userB.applyOperations(opsA);
 
-    // Because tombstones preserve the anchor in RGA, "Brave " is preserved deterministically
     expect(userA.getText()).toBe('HelloBrave ');
     expect(userB.getText()).toBe('HelloBrave ');
   });
@@ -69,16 +63,13 @@ describe('E3 CRDT Conflict Resolution (Scenarios A–F)', () => {
     const seed = userA.localInsert(0, ' Title\nBody');
     userB.applyOperations(seed);
 
-    // User A offline: prepends '#' at 0, edits body
     userA.localInsert(0, '#');
     userA.localInsert(userA.getText().length, ' - section A');
 
-    // User B offline: capitalizes and appends section B
     userB.localInsert(userB.getText().length, ' - section B');
-    userB.localDelete(7, 4); // deletes "Body"
+    userB.localDelete(7, 4);
     userB.localInsert(7, 'Content');
 
-    // Reconnect: exchange deltas using VersionVectors
     const deltaAtoB = userA.generateDeltaForVersionVector(userB.getVersionVectorObject());
     const deltaBtoA = userB.generateDeltaForVersionVector(userA.getVersionVectorObject());
 
@@ -93,7 +84,6 @@ describe('E3 CRDT Conflict Resolution (Scenarios A–F)', () => {
     const replica = new RgaEngine({ siteId: 'siteA' });
     const ops = replica.localInsert(0, 'Test');
 
-    // Re-deliver the same operations 3 times
     const first = replica.applyOperations(ops);
     const second = replica.applyOperations(ops);
     const third = replica.applyOperation(ops[0]);
@@ -110,11 +100,9 @@ describe('E3 CRDT Conflict Resolution (Scenarios A–F)', () => {
     const sender = new RgaEngine({ siteId: 'sender' });
     const receiver = new RgaEngine({ siteId: 'receiver' });
 
-    // Sender types "ABCD" (op1 -> op2 -> op3 -> op4) and deletes 'C' (op5 targets op3)
     const [op1, op2, op3, op4] = sender.localInsert(0, 'ABCD');
     const [op5DelC] = sender.localDelete(2, 1);
 
-    // Deliver completely reversed: op5 (del C), op4 (D), op3 (C), op2 (B) — all depend on op1 (A)!
     expect(receiver.applyOperation(op5DelC).status).toBe('held');
     expect(receiver.applyOperation(op4).status).toBe('held');
     expect(receiver.applyOperation(op3).status).toBe('held');
@@ -123,7 +111,6 @@ describe('E3 CRDT Conflict Resolution (Scenarios A–F)', () => {
     expect(receiver.getStats().heldOpsCount).toBe(4);
     expect(receiver.getText()).toBe('');
 
-    // Now deliver op1 ('A', ref: null) -> unlocks op2 -> unlocks op3 -> unlocks op4 & op5DelC!
     const finalStep = receiver.applyOperation(op1);
     expect(finalStep.status).toBe('applied');
     expect(finalStep.appliedOps).toHaveLength(5);

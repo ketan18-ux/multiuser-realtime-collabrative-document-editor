@@ -5,9 +5,10 @@ import {
   documentReplaceSchema,
   documentPatchSchema,
   documentListQuerySchema,
+  memberUpdateSchema,
+  snapshotCreateSchema,
 } from '../validators/schemas.js';
 
-/** All document routes require authentication; access checks live in documentService. */
 export function createDocumentRoutes({ documentController, authenticate }) {
   const router = Router();
   router.use(authenticate);
@@ -17,6 +18,19 @@ export function createDocumentRoutes({ documentController, authenticate }) {
   router.get('/:id', documentController.get);
   router.get('/:id/members', documentController.listMembers);
   router.post('/:id/members', documentController.addMember);
+  router.patch(
+    '/:id/members/:userId',
+    validateRequest({ body: memberUpdateSchema }),
+    documentController.updateMember,
+  );
+  router.delete('/:id/members/:userId', documentController.removeMember);
+  router.get('/:id/snapshots', documentController.listSnapshots);
+  router.post(
+    '/:id/snapshots',
+    validateRequest({ body: snapshotCreateSchema }),
+    documentController.createSnapshot,
+  );
+  router.post('/:id/snapshots/:snapshotId/restore', documentController.restoreSnapshot);
   router.get('/:id/metrics', documentController.getMetrics);
   router.put('/:id', validateRequest({ body: documentReplaceSchema }), documentController.update);
   router.patch('/:id', validateRequest({ body: documentPatchSchema }), documentController.update);

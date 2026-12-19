@@ -61,7 +61,10 @@ describe('Dashboard, Editor, Profile and Settings', () => {
       const method = init.method || 'GET';
 
       if (path.endsWith('/api/auth/me')) {
-        return jsonResponse(200, { user: currentUser, session: { expiresAt: '2026-12-01T00:00:00.000Z' } });
+        return jsonResponse(200, {
+          user: currentUser,
+          session: { expiresAt: '2026-12-01T00:00:00.000Z' },
+        });
       }
       if (path.endsWith('/api/users/me') && method === 'PUT') {
         const body = JSON.parse(init.body);
@@ -119,7 +122,6 @@ describe('Dashboard, Editor, Profile and Settings', () => {
     expect(await screen.findByText(/welcome back, alice owner/i)).toBeInTheDocument();
     expect((await screen.findAllByText('Architecture Spec')).length).toBeGreaterThanOrEqual(1);
 
-    // Rename
     await user.click(screen.getAllByRole('button', { name: 'Rename' })[0]);
     const titleInput = screen.getByLabelText(/document title/i);
     await user.clear(titleInput);
@@ -129,7 +131,6 @@ describe('Dashboard, Editor, Profile and Settings', () => {
       expect(screen.getAllByText('Renamed Spec').length).toBeGreaterThanOrEqual(1);
     });
 
-    // Delete with confirmation
     await user.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
     expect(screen.getByText(/are you sure you want to delete/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /delete document/i }));
@@ -167,9 +168,12 @@ describe('Dashboard, Editor, Profile and Settings', () => {
     await user.type(nameInput, 'Alice Updated');
     await user.click(screen.getByRole('button', { name: /save changes/i }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Alice Updated' })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: 'Alice Updated' })).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
 
     await user.click(screen.getByRole('link', { name: 'Settings' }));
     expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();

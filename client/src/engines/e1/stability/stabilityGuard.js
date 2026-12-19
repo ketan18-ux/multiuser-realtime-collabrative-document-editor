@@ -4,19 +4,6 @@ import {
   mapQualityToSyncMode,
 } from '../classifier/networkClassifier.js';
 
-/**
- * Two-Sample Stability Guard (Hysteresis Filter).
- *
- * Prevents rapid mode oscillation when network measurements fluctuate near
- * classification thresholds (e.g. RTT oscillating around 200ms).
- *
- * Rules:
- *  - Requires `requiredConsecutive` (default 2) consecutive agreeing samples of a new
- *    classification before transitioning `currentClassification` to that new classification.
- *  - Exception (Immediate Offline Rule): 3 consecutive probe timeouts or an explicit
- *    browser `offline` event (`{ immediate: true }`) transitions to `'offline'` immediately.
- *  - Exposes both `currentClassification` (committed) and `candidateClassification` (pending).
- */
 export class StabilityGuard {
   constructor({
     initialClassification = NETWORK_QUALITY.GOOD,
@@ -28,13 +15,6 @@ export class StabilityGuard {
     this.consecutiveCandidateCount = 0;
   }
 
-  /**
-   * Processes a new sample classification and returns the stability guard state.
-   *
-   * @param {string} sampleClassification - 'good' | 'low' | 'offline'
-   * @param {object} [options]
-   * @param {boolean} [options.immediate=false] - True when 3 consecutive timeouts or browser offline event occurred
-   */
   evaluate(sampleClassification, { immediate = false } = {}) {
     const previousClassification = this.currentClassification;
 
@@ -42,20 +22,18 @@ export class StabilityGuard {
       this.currentClassification = sampleClassification;
       this.candidateClassification = null;
       this.consecutiveCandidateCount = 0;
-      return this.#buildState(previousClassification !== this.currentClassification, previousClassification);
+      return this.#buildState(
+        previousClassification !== this.currentClassification,
+        previousClassification,
+      );
     }
 
-    // Sample agrees with current committed classification -> reset any pending candidate
     if (sampleClassification === this.currentClassification) {
       this.candidateClassification = null;
       this.consecutiveCandidateCount = 0;
       return this.#buildState(false, previousClassification);
     }
 
-    // Sample differs from current committed classification -> update candidate streak.
-    // Note: when currently OFFLINE, any two consecutive non-offline samples (even if one
-    // is 'good' and the next is 'low') confirm that connectivity is restored and transition
-    // out of OFFLINE to the latest online classification.
     const bothConfirmOnlineFromOffline =
       this.currentClassification === NETWORK_QUALITY.OFFLINE &&
       sampleClassification !== NETWORK_QUALITY.OFFLINE &&

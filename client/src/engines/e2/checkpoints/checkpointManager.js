@@ -11,13 +11,6 @@ export const SYNC_STATUS = Object.freeze({
   ERROR: 'error',
 });
 
-/**
- * Manages independent synchronization checkpoints (`syncState` records) for
- * the `local` server and the `cloud` server per document.
- *
- * Ensures that acknowledging operations on `local` never falsely marks them
- * acknowledged on `cloud` (and vice versa).
- */
 export class CheckpointManager {
   constructor({ storage, emitter = null, now = () => Date.now() }) {
     this.storage = storage;
@@ -57,9 +50,6 @@ export class CheckpointManager {
     };
   }
 
-  /**
-   * Loads the checkpoint for `(docId, serverId)`, creating a default record if none exists yet.
-   */
   async getCheckpoint(docId, serverId, { userId = null } = {}) {
     CheckpointManager.validateServerId(serverId);
     const stateKey = buildSyncStateKey(docId, serverId);
@@ -72,9 +62,6 @@ export class CheckpointManager {
     return created;
   }
 
-  /**
-   * Returns both `local` and `cloud` checkpoints for `docId`.
-   */
   async getBothCheckpoints(docId, { userId = null } = {}) {
     const [local, cloud] = await Promise.all([
       this.getCheckpoint(docId, 'local', { userId }),
@@ -83,9 +70,6 @@ export class CheckpointManager {
     return { local, cloud };
   }
 
-  /**
-   * Updates a checkpoint for `(docId, serverId)` and emits `syncStatusChanged` if status changed.
-   */
   async updateCheckpoint(docId, serverId, patch = {}) {
     CheckpointManager.validateServerId(serverId);
     const current = await this.getCheckpoint(docId, serverId);
@@ -113,11 +97,6 @@ export class CheckpointManager {
     return saved;
   }
 
-  /**
-   * Advances the server-specific VersionVector checkpoint for `(docId, serverId)`
-   * using either an explicit `serverVersionVector` from the server or the list of
-   * acknowledged operations.
-   */
   async recordServerAcknowledgement(
     docId,
     serverId,

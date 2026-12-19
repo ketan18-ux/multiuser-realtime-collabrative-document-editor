@@ -56,13 +56,7 @@ describe('E4 Reconnection, E1 Adaptive Modes & E2 Queue Integration (Tests 5–8
 
   it('7 & 8. computes exponential reconnect backoff, prevents duplicate reconnect timers, and resets on connect', () => {
     expect([1, 2, 3, 4, 5, 6, 8].map((a) => computeReconnectDelayMs(a))).toEqual([
-      500,
-      1000,
-      2000,
-      4000,
-      8000,
-      15000,
-      15000,
+      500, 1000, 2000, 4000, 8000, 15000, 15000,
     ]);
 
     const timers = [];
@@ -90,9 +84,12 @@ describe('E4 Reconnection, E1 Adaptive Modes & E2 Queue Integration (Tests 5–8
   it('48, 49, 50, 51, 53, 54 & 55. respects E1 Good/Low/Offline modes, persists in E2 before sending, and drains queue on recovery', async () => {
     const alice = await registerAndLogin(ctx.app, { name: 'Alice Adaptive' });
     const cookie = getSessionCookie(
-      await alice.agent.post('/api/auth/login').send({ email: alice.email, password: alice.password }),
+      await alice.agent
+        .post('/api/auth/login')
+        .send({ email: alice.email, password: alice.password }),
     ).split(';')[0];
-    const doc = (await alice.agent.post('/api/documents').send({ title: 'Adaptive Doc' })).body.document;
+    const doc = (await alice.agent.post('/api/documents').send({ title: 'Adaptive Doc' })).body
+      .document;
 
     const e3 = new RgaEngine({ docId: doc.id, siteId: 'siteAdaptive' });
     const e2 = new E2Engine({ userId: alice.user.id });
@@ -112,7 +109,6 @@ describe('E4 Reconnection, E1 Adaptive Modes & E2 Queue Integration (Tests 5–8
       wsFactory: (url) => new WebSocket(url, { headers: { Cookie: cookie } }),
     });
 
-    // 48. Good mode: connects and transmits operations immediately
     const synced = waitForEvent(e4, E4_EVENTS.SYNC_COMPLETED);
     await e4.connect();
     await synced;
@@ -122,17 +118,13 @@ describe('E4 Reconnection, E1 Adaptive Modes & E2 Queue Integration (Tests 5–8
     await ack1;
     expect(await e2.getPendingCount(doc.id, 'local')).toBe(0);
 
-    // 50. E1 transitions to Offline -> E4 closes socket and switches to OFFLINE (Local Queue Only)
     await e1.handleBrowserOfflineEvent();
     expect(e4.getStatus().connectionState).toBe(CONNECTION_STATES.OFFLINE);
 
-    // Edits made while offline are persisted in E2 and NOT lost
     const offlineSend = await e4.handleLocalInsert(6, ' + Queued');
     expect(offlineSend).toHaveLength(9);
     expect(await e2.getPendingCount(doc.id, 'local')).toBe(9);
 
-    // 49 & 51. E1 recovers to Low connectivity (Delta mode) -> E4 automatically reconnects,
-    // runs SYNC_REQ/SYNC_RESP, and drains the 9 pending operations from E2!
     const recoveredAck = waitForEvent(
       e4,
       E4_EVENTS.ACK_RECEIVED,
@@ -152,9 +144,12 @@ describe('E4 Reconnection, E1 Adaptive Modes & E2 Queue Integration (Tests 5–8
   it('5, 6, 32, 33, 56, 57 & 58. handles unexpected server disconnect mid-flight, retains unacknowledged ops in E2, and recovers with zero operation loss on reconnect', async () => {
     const alice = await registerAndLogin(ctx.app, { name: 'Alice Reconnect' });
     const cookie = getSessionCookie(
-      await alice.agent.post('/api/auth/login').send({ email: alice.email, password: alice.password }),
+      await alice.agent
+        .post('/api/auth/login')
+        .send({ email: alice.email, password: alice.password }),
     ).split(';')[0];
-    const doc = (await alice.agent.post('/api/documents').send({ title: 'Reconnect Doc' })).body.document;
+    const doc = (await alice.agent.post('/api/documents').send({ title: 'Reconnect Doc' })).body
+      .document;
 
     const e3 = new RgaEngine({ docId: doc.id, siteId: 'siteReconn' });
     const e2 = new E2Engine({ userId: alice.user.id });
@@ -180,7 +175,6 @@ describe('E4 Reconnection, E1 Adaptive Modes & E2 Queue Integration (Tests 5–8
     await e4.connect();
     await initialSync;
 
-    // Simulate server terminating all active client connections unexpectedly
     const reconnectingState = waitForEvent(
       e4,
       E4_EVENTS.CONNECTION_STATE_CHANGED,
@@ -191,12 +185,10 @@ describe('E4 Reconnection, E1 Adaptive Modes & E2 Queue Integration (Tests 5–8
     }
     await reconnectingState;
 
-    // While disconnected/reconnecting, user types "Survives Disconnect"
     await e4.handleLocalInsert(0, 'Survives Disconnect');
     expect(await e2.getPendingCount(doc.id, 'local')).toBe(19);
     expect(reconnectTrigger).toBeTypeOf('function');
 
-    // Trigger the scheduled reconnect timer -> reconnects, syncs, and drains all 19 operations!
     const drainedAck = waitForEvent(
       e4,
       E4_EVENTS.ACK_RECEIVED,

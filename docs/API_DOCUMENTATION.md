@@ -26,12 +26,12 @@ All authenticated endpoints use an HTTP-only session cookie (`ce_session` by def
 - `POST /api/auth/register` — Body: `{ name, email, password }`. Enforces `ALLOWED_EMAILS` when configured, creates user, sets session cookie, returns `201 { user, session }`.
 - `POST /api/auth/login` — Body: `{ email, password, remember? }`. Verifies credentials & allowlist, sets session cookie, returns `200 { user, session }`.
 - `POST /api/auth/logout` — Revokes server-side session and clears cookie, returns `204`.
-- `GET /api/auth/me` *(auth required)* — Returns `200 { user, session }`.
+- `GET /api/auth/me` _(auth required)_ — Returns `200 { user, session }`.
 
 ## User Profile
 
-- `GET /api/users/me` *(auth required)* — Returns `200 { user }` (never includes `passwordHash`).
-- `PUT /api/users/me` *(auth required)* — Body: `{ name }`. Updates display name and returns `200 { user }`.
+- `GET /api/users/me` _(auth required)_ — Returns `200 { user }` (never includes `passwordHash`).
+- `PUT /api/users/me` _(auth required)_ — Body: `{ name }`. Updates display name and returns `200 { user }`.
 
 ## Documents & Collaboration
 

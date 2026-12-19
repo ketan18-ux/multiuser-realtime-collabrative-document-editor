@@ -2,7 +2,6 @@ import { getUtf8ByteLength } from '../delta/deltaEncoder.js';
 
 const utf8Encoder = new TextEncoder();
 
-// Standard FIPS 180-4 SHA-256 round constants
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -18,10 +17,6 @@ function rotr(n, x) {
   return (x >>> n) | (x << (32 - n));
 }
 
-/**
- * Pure-JS FIPS 180-4 SHA-256 hex digest (isomorphic across Node.js and all browsers
- * without requiring node:crypto in client bundles).
- */
 export function computeDocumentDigest(text = '') {
   const bytes = utf8Encoder.encode(String(text));
   const bitLen = bytes.length * 8;
@@ -92,18 +87,13 @@ export function computeDocumentDigest(text = '') {
     h7 = (h7 + h) >>> 0;
   }
 
-  return [h0, h1, h2, h3, h4, h5, h6, h7]
-    .map((v) => v.toString(16).padStart(8, '0'))
-    .join('');
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, '0')).join('');
 }
 
 function newUuid() {
   return globalThis.crypto.randomUUID();
 }
 
-/**
- * Checks whether an array of RGA engines / replicas have converged to the exact same visible text.
- */
 export function verifyReplicaConvergence(replicas = []) {
   if (replicas.length === 0) {
     return { converged: true, digest: computeDocumentDigest(''), texts: [] };
@@ -124,19 +114,12 @@ export function verifyReplicaConvergence(replicas = []) {
   };
 }
 
-/**
- * Collects E3 performance and synchronization KPIs and persists them to `sync_metrics`
- * when a database adapter is provided.
- */
 export class E3MetricsCollector {
   constructor({ db = null } = {}) {
     this.db = db;
     this.events = [];
   }
 
-  /**
-   * Measures the execution of a merge/apply function and records the resulting metrics.
-   */
   measureMerge({
     docId = null,
     userId = null,
@@ -181,13 +164,12 @@ export class E3MetricsCollector {
     return { result, metric };
   }
 
-  /**
-   * Persists a metric record into the `sync_metrics` table via the database adapter.
-   */
   async persistMetric(metric, dbOverride = null) {
     const targetDb = dbOverride || this.db;
     if (!targetDb?.metrics?.record) {
-      throw new Error('Database adapter with metrics.record() is required to persist sync_metrics.');
+      throw new Error(
+        'Database adapter with metrics.record() is required to persist sync_metrics.',
+      );
     }
     const record = {
       id: metric.id || newUuid(),
@@ -230,8 +212,7 @@ export class E3MetricsCollector {
       ratios.length > 0 ? ratios.reduce((a, b) => a + b, 0) / ratios.length : 0;
     const totalDuplicates = this.events.reduce((sum, e) => sum + (e.duplicates || 0), 0);
     const totalHeld = this.events.reduce((sum, e) => sum + (e.held || 0), 0);
-    const meanMergeTimeMs =
-      this.events.reduce((sum, e) => sum + (e.mergeTimeMs || 0), 0) / total;
+    const meanMergeTimeMs = this.events.reduce((sum, e) => sum + (e.mergeTimeMs || 0), 0) / total;
 
     return {
       totalEvents: total,

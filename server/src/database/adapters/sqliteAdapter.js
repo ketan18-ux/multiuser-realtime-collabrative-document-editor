@@ -4,11 +4,6 @@ import Database from 'better-sqlite3';
 import { loadMigrations } from '../migrations/index.js';
 import { DatabaseConflictError, escapeLikePattern, PREVIEW_LENGTH } from '../databaseUtils.js';
 
-/**
- * SQLite implementation of the database interface (see ../database.js).
- * better-sqlite3 is synchronous; every method is exposed as async so callers
- * are agnostic of the underlying driver.
- */
 export function createSqliteAdapter({ filename }) {
   if (filename !== ':memory:') {
     fs.mkdirSync(path.dirname(filename), { recursive: true });
@@ -23,19 +18,19 @@ export function createSqliteAdapter({ filename }) {
 
   const now = () => new Date().toISOString();
 
-  /** Runs fn and converts SQLite constraint violations into a driver-neutral error. */
   function translateErrors(fn) {
     try {
       return fn();
     } catch (error) {
-      if (error?.code === 'SQLITE_CONSTRAINT_UNIQUE' || error?.code === 'SQLITE_CONSTRAINT_PRIMARYKEY') {
+      if (
+        error?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+        error?.code === 'SQLITE_CONSTRAINT_PRIMARYKEY'
+      ) {
         throw new DatabaseConflictError(error.message, { cause: error });
       }
       throw error;
     }
   }
-
-  // ---------------------------------------------------------------- mapping
 
   const mapUser = (row, { includePasswordHash = false } = {}) => {
     if (!row) return null;
@@ -107,8 +102,6 @@ export function createSqliteAdapter({ filename }) {
         }
       : null;
 
-  // ------------------------------------------------------------- statements
-
   let statements;
   function prepareStatements() {
     statements = {
@@ -163,11 +156,40 @@ export function createSqliteAdapter({ filename }) {
         `INSERT INTO document_members (id, document_id, user_id, permission_level, created_at)
          VALUES (@id, @documentId, @userId, @permissionLevel, @now)`,
       ),
+      updateMemberPermission: db.prepare(
+        `UPDATE document_members
+            SET permission_level = @permissionLevel
+          WHERE document_id = @documentId AND user_id = @userId`,
+      ),
+      removeMember: db.prepare(
+        `DELETE FROM document_members WHERE document_id = @documentId AND user_id = @userId`,
+      ),
       membersForDocument: db.prepare(
         `SELECT m.id, m.document_id, m.user_id, m.permission_level, m.created_at, u.name, u.email
            FROM document_members m JOIN users u ON u.id = m.user_id
           WHERE m.document_id = ? ORDER BY m.created_at`,
       ),
+      insertSnapshot: db.prepare(
+        `INSERT INTO document_snapshots (id, document_id, created_by, title, content, label, created_at)
+         VALUES (@id, @documentId, @createdBy, @title, @content, @label, @createdAt)`,
+      ),
+      snapshotsForDocument: db.prepare(
+        `SELECT s.id, s.document_id, s.created_by, s.title, s.content, s.label, s.created_at,
+                u.name AS created_by_name
+           FROM document_snapshots s
+           LEFT JOIN users u ON u.id = s.created_by
+          WHERE s.document_id = @documentId
+          ORDER BY s.created_at DESC, s.id DESC
+          LIMIT @limit`,
+      ),
+      snapshotById: db.prepare(
+        `SELECT s.id, s.document_id, s.created_by, s.title, s.content, s.label, s.created_at,
+                u.name AS created_by_name
+           FROM document_snapshots s
+           LEFT JOIN users u ON u.id = s.created_by
+          WHERE s.id = ?`,
+      ),
+      deleteSnapshot: db.prepare(`DELETE FROM document_snapshots WHERE id = ?`),
 
       insertOp: db.prepare(
         `INSERT INTO ops (doc_id, site_id, seq, ts, kind, ref_site, ref_seq, ch, received_at)
@@ -208,8 +230,6 @@ export function createSqliteAdapter({ filename }) {
     };
   }
 
-  // ---------------------------------------------------------------- adapter
-
   const adapter = {
     dialect: 'sqlite',
 
@@ -219,7 +239,10 @@ export function createSqliteAdapter({ filename }) {
                  applied_at TEXT NOT NULL
                )`);
       const applied = new Set(
-        db.prepare('SELECT version FROM schema_migrations').all().map((row) => row.version),
+        db
+          .prepare('SELECT version FROM schema_migrations')
+          .all()
+          .map((row) => row.version),
       );
       const pending = loadMigrations('sqlite').filter((m) => !applied.has(m.version));
       const apply = db.transaction((migration) => {
@@ -245,7 +268,9 @@ export function createSqliteAdapter({ filename }) {
 
     users: {
       async create({ id, name, email, passwordHash }) {
-        translateErrors(() => statements.insertUser.run({ id, name, email, passwordHash, now: now() }));
+        translateErrors(() =>
+          statements.insertUser.run({ id, name, email, passwordHash, now: now() }),
+        );
         return mapUser(statements.userById.get(id));
       },
       async findByEmail(email, { includePasswordHash = false } = {}) {
@@ -285,7 +310,7 @@ export function createSqliteAdapter({ filename }) {
         const pattern = search ? `%${escapeLikePattern(search)}%` : null;
         return statements.listDocuments.all({ userId, search: pattern, limit }).map(mapDocument);
       },
-      /** Returns the document with the caller's permission, or null if it does not exist. */
+
       async findByIdForUser(id, userId) {
         return mapDocument(statements.documentForUser.get({ id, userId }));
       },
@@ -327,6 +352,14 @@ export function createSqliteAdapter({ filename }) {
           email: row.email,
         }));
       },
+      async updatePermission({ documentId, userId, permissionLevel }) {
+        const info = statements.updateMemberPermission.run({ documentId, userId, permissionLevel });
+        return info.changes > 0;
+      },
+      async remove({ documentId, userId }) {
+        const info = statements.removeMember.run({ documentId, userId });
+        return info.changes > 0;
+      },
     },
 
     ops: {
@@ -357,7 +390,6 @@ export function createSqliteAdapter({ filename }) {
             }
           }
 
-          // Advance contiguous version-vector watermarks for each affected site.
           for (const siteId of touchedSites) {
             const currentRow = statements.vvGetSite.get({ docId, siteId });
             let maxSeq = currentRow ? Number(currentRow.max_seq) : 0;
@@ -438,6 +470,65 @@ export function createSqliteAdapter({ filename }) {
 
       async listForDocument(docId = null, { limit = 100 } = {}) {
         return statements.metricsForDocument.all({ docId, limit }).map(mapMetric);
+      },
+    },
+
+    snapshots: {
+      async create({ id, documentId, createdBy = null, title, content, label = null }) {
+        const createdAt = now();
+        statements.insertSnapshot.run({
+          id,
+          documentId,
+          createdBy,
+          title,
+          content,
+          label,
+          createdAt,
+        });
+        const row = statements.snapshotById.get(id);
+        return row
+          ? {
+              id: row.id,
+              documentId: row.document_id,
+              createdBy: row.created_by,
+              createdByName: row.created_by_name || null,
+              title: row.title,
+              content: row.content,
+              label: row.label,
+              createdAt: row.created_at,
+            }
+          : null;
+      },
+      async listForDocument(documentId, { limit = 50 } = {}) {
+        return statements.snapshotsForDocument.all({ documentId, limit }).map((row) => ({
+          id: row.id,
+          documentId: row.document_id,
+          createdBy: row.created_by,
+          createdByName: row.created_by_name || null,
+          title: row.title,
+          content: row.content,
+          label: row.label,
+          createdAt: row.created_at,
+        }));
+      },
+      async findById(snapshotId) {
+        const row = statements.snapshotById.get(snapshotId);
+        return row
+          ? {
+              id: row.id,
+              documentId: row.document_id,
+              createdBy: row.created_by,
+              createdByName: row.created_by_name || null,
+              title: row.title,
+              content: row.content,
+              label: row.label,
+              createdAt: row.created_at,
+            }
+          : null;
+      },
+      async delete(snapshotId) {
+        const info = statements.deleteSnapshot.run(snapshotId);
+        return info.changes > 0;
       },
     },
   };

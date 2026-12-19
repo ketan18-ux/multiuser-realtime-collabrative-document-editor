@@ -108,7 +108,7 @@ export function RegisterPage() {
               name="name"
               type="text"
               autoComplete="name"
-              placeholder="Ada Lovelace"
+              placeholder="Enter your full name"
               value={form.name}
               onChange={(e) => updateField('name', e.target.value)}
               error={fieldErrors.name}
@@ -120,7 +120,7 @@ export function RegisterPage() {
               name="email"
               type="email"
               autoComplete="email"
-              placeholder="ada@company.com"
+              placeholder="Enter your email"
               value={form.email}
               onChange={(e) => updateField('email', e.target.value)}
               error={fieldErrors.email}

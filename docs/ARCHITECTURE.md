@@ -49,6 +49,7 @@ flowchart TD
 ## Implemented Engines (E1–E4)
 
 ### E1 — Network-Aware Adaptive Sync Engine (`client/src/engines/e1/`)
+
 - **RTT & Throughput Prober (`probes/networkProber.js`)**: Measures RTT via `/api/health` (5,000 ms timeout) and downlink throughput via `/api/blob?size=20480` (`(bytes * 8) / elapsedSeconds / 1e6`).
 - **Three-Sample Sliding Window (`window/slidingWindow.js`)**: Maintains the 3 most recent samples per server and triggers immediate `offline` after 3 consecutive 5s timeouts.
 - **Classifier & Two-Sample Stability Guard (`classifier/networkClassifier.js`, `stability/stabilityGuard.js`)**:
@@ -59,6 +60,7 @@ flowchart TD
 - **Hybrid Endpoint Selector (`endpoint/endpointSelector.js`)**: Prefers `local` when usable and not worse than `cloud` (`rank(local) >= rank(cloud)`), fails over immediately to `cloud` when `local` is offline, and requires 2 consecutive checks before switching back `cloud -> local`.
 
 ### E2 — Offline Persistence & Queue Engine (`client/src/engines/e2/`)
+
 - **Durable Storage (`storage/e2Storage.js`)**: Persists E3 operations in IndexedDB `opLog` before transmission, classifies storage errors (`E2StorageError`), and buffers unpersisted operations in memory on storage failure.
 - **Dual-Server Operation Queue & Checkpoints (`queue/operationQueue.js`, `checkpoints/checkpointManager.js`)**: Tracks separate `local` and `cloud` checkpoints (`VersionVector`) and retains operations until both servers acknowledge them.
 - **Exponential Backoff Retry (`retry/retryManager.js`)**: `1s -> 2s -> 4s -> 8s -> 16s -> 30s` cap.
@@ -66,11 +68,13 @@ flowchart TD
 - **Reload Recovery (`recovery/recoveryManager.js`)**: Restores queues, checkpoints, and `offlineSince`, and reconstructs E3 `RgaEngine` state.
 
 ### E3 — Delta & Conflict Resolution Engine (`server/src/engines/e3/`)
+
 - **RGA (`rga/rgaNode.js`, `rga/rgaList.js`, `rga/rgaEngine.js`)**: Doubly Linked List with `HEAD:0` sentinel, $O(1)$ `Map<"site:seq", RgaNode>`, tombstones, and deterministic `(ts, site, seq)` ordering.
 - **Conflict Resolution (`conflict/appliedOperations.js`, `holdBuffer.js`, `conflictResolver.js`)**: $O(1)$ deduplication and causal dependency hold buffer with deterministic fixpoint draining.
 - **Version Vectors & Deltas (`version-vector/versionVector.js`, `delta/deltaEncoder.js`, `delta/deltaDecoder.js`)**: Contiguous watermarks, minimal operation delta generation (`<= 200` ops/frame), and database persistence via `E3DocumentStore`.
 
 ### E4 — Real-Time Collaboration Communication Engine (`server/src/engines/e4/` & `client/src/engines/e4/`)
+
 - **Versioned JSON Protocol (`protocol/messageProtocol.js`)**: Envelopes (`{ v: 1, type, docId, msgId, payload }`) for `JOIN_DOCUMENT`, `LEAVE_DOCUMENT`, `DELTA`, `SYNC_REQ`, `SYNC_RESP`, `ACK`, `ERROR`, `CONNECTION_STATUS`, `PRESENCE`, `PING`, and `PONG`.
 - **Authenticated WebSocket Server & Room Manager (`wsServer.js`, `rooms/roomManager.js`)**: Reuses `authService` (`authenticateCookieHeader`, `verifyToken`) and `documentService` (`owner | edit | view`), persists operations transactionally via `E3DocumentStore` before sending `ACK`, broadcasts newly accepted `DELTA` frames to authorized room members, and cleans up empty rooms.
 - **Client Coordinator & Reconnection (`client/e4ClientEngine.js`, `connection/reconnectionManager.js`)**: Write-ahead persistence in E2 before sending, E1 adaptive mode & endpoint-switch handling, `SYNC_REQ`/`SYNC_RESP` merge without overwriting local pending edits, and exponential reconnect backoff (`500ms..15000ms`).

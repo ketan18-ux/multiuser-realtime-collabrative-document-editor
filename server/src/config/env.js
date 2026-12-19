@@ -6,8 +6,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const SERVER_ROOT = path.resolve(here, '../..');
 export const PROJECT_ROOT = path.resolve(SERVER_ROOT, '..');
 
-// The single .env file lives at the repository root. Values already present in
-// process.env (e.g. set by the shell or the test runner) take precedence.
 dotenv.config({ path: path.join(PROJECT_ROOT, '.env'), quiet: true });
 
 const DEV_DEFAULT_SECRET = 'development-only-insecure-secret-change-me-please-0000';
@@ -33,10 +31,6 @@ function readBool(name, fallback) {
   return ['1', 'true', 'yes', 'on'].includes(raw.toLowerCase());
 }
 
-/**
- * Builds the configuration object from environment variables.
- * Exported as a function so tests can construct isolated configurations.
- */
 export function loadConfig(overrides = {}) {
   const nodeEnv = readString('NODE_ENV', 'development');
   const isProduction = nodeEnv === 'production';
@@ -63,7 +57,9 @@ export function loadConfig(overrides = {}) {
 
   const cookieSecureSetting = readString('COOKIE_SECURE', 'auto').toLowerCase();
   const cookieSecure =
-    cookieSecureSetting === 'auto' ? isProduction : ['1', 'true', 'yes'].includes(cookieSecureSetting);
+    cookieSecureSetting === 'auto'
+      ? isProduction
+      : ['1', 'true', 'yes'].includes(cookieSecureSetting);
 
   const sameSite = readString('COOKIE_SAMESITE', 'lax').toLowerCase();
   if (!['lax', 'strict', 'none'].includes(sameSite)) {
@@ -121,7 +117,12 @@ export function loadConfig(overrides = {}) {
 
 function mergeDeep(target, source) {
   for (const [key, value] of Object.entries(source)) {
-    if (value && typeof value === 'object' && !Array.isArray(value) && typeof target[key] === 'object') {
+    if (
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      typeof target[key] === 'object'
+    ) {
       target[key] = mergeDeep({ ...target[key] }, value);
     } else {
       target[key] = value;

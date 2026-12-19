@@ -4,27 +4,17 @@ import {
   OperationValidationError,
 } from './operationValidator.js';
 
-/**
- * Validates and applies single operations or operation batches against a ConflictResolver.
- */
 export class OperationApplier {
   constructor({ conflictResolver, maxBatchSize = MAX_BATCH_OPERATIONS }) {
     this.conflictResolver = conflictResolver;
     this.maxBatchSize = maxBatchSize;
   }
 
-  /**
-   * Validates and processes a single operation.
-   */
   applyOperation(rawOp) {
     const validated = validateAndNormalizeOperation(rawOp);
     return this.conflictResolver.processOperation(validated);
   }
 
-  /**
-   * Validates an entire batch up-front (atomic validation: rejects the batch if any
-   * operation is invalid) and then applies each operation in sequence.
-   */
   applyBatch(rawOps, { enforceMaxBatch = true } = {}) {
     if (!Array.isArray(rawOps)) {
       throw new OperationValidationError('Operation batch must be an array.');
@@ -35,7 +25,6 @@ export class OperationApplier {
       );
     }
 
-    // Validate all operations before mutating state
     const validatedOps = rawOps.map((op) => validateAndNormalizeOperation(op));
 
     const appliedOps = [];

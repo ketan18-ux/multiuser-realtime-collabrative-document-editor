@@ -1,20 +1,16 @@
 import { ERROR_CODES } from '@collab-editor/shared/constants';
 import { HttpError } from '../utils/httpError.js';
 
-/** 404 for unknown API routes. */
 export function notFoundHandler(req, _res, next) {
   next(HttpError.notFound(`Route ${req.method} ${req.originalUrl} not found.`));
 }
 
-/**
- * Central error handler. Every error response has the shape
- *   { error: { code, message, fields? } }
- * Internal error details are logged but never sent to the client.
- */
-// eslint-disable-next-line no-unused-vars
 export function errorHandler(error, req, res, _next) {
   let status = 500;
-  let body = { code: ERROR_CODES.INTERNAL_ERROR, message: 'Something went wrong. Please try again.' };
+  let body = {
+    code: ERROR_CODES.INTERNAL_ERROR,
+    message: 'Something went wrong. Please try again.',
+  };
 
   if (error instanceof HttpError) {
     status = error.status;

@@ -1,8 +1,3 @@
-/**
- * Minimal Cookie header parser. Express routes use cookie-parser; this helper
- * exists for contexts without Express middleware, e.g. authenticating a future
- * WebSocket upgrade request (`authService.authenticateCookieHeader`).
- */
 export function parseCookieHeader(header) {
   const cookies = {};
   if (typeof header !== 'string' || header.length === 0) return cookies;
@@ -22,7 +17,6 @@ export function parseCookieHeader(header) {
   return cookies;
 }
 
-/** Cookie attributes for the session cookie. `maxAge` is omitted for browser-session cookies. */
 export function sessionCookieOptions(authConfig, { maxAgeMs } = {}) {
   const options = {
     httpOnly: true,

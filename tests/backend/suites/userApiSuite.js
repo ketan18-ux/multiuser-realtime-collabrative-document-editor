@@ -22,12 +22,20 @@ export function describeUserApi(label, createContext) {
       const response = await agent.get('/api/users/me');
       expect(response.status).toBe(200);
       expect(response.body.user).toMatchObject({ name: 'Grace Hopper', email });
-      expect(Object.keys(response.body.user).sort()).toEqual(['createdAt', 'email', 'id', 'name', 'updatedAt']);
+      expect(Object.keys(response.body.user).sort()).toEqual([
+        'createdAt',
+        'email',
+        'id',
+        'name',
+        'updatedAt',
+      ]);
     });
 
     it('updates the display name', async () => {
       const { agent } = await registerAndLogin(ctx.app, { name: 'Old Name' });
-      const response = await agent.put('/api/users/me').send({ name: '  New   Name ', email: 'ignored@example.com' });
+      const response = await agent
+        .put('/api/users/me')
+        .send({ name: '  New   Name ', email: 'ignored@example.com' });
       expect(response.status).toBe(200);
       expect(response.body.user.name).toBe('New Name');
       expect(response.body.user.email).not.toBe('ignored@example.com');

@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { E1Engine, E1_EVENTS } from '../engines/e1/index.js';
 
-/**
- * React hook providing live E1 network classification, adaptive sync mode,
- * selected endpoint, and RTT / throughput measurements to the UI.
- *
- * `autoProbe` defaults to `true` so opening the editor starts real network
- * monitoring automatically and cleans up when the editor unmounts.
- */
 export function useNetworkStatus({
   e1Instance = null,
   autoProbe = true,

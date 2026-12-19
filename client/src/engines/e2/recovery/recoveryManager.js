@@ -1,25 +1,8 @@
 import { RgaEngine } from '../../../../../server/src/engines/e3/rga/rgaEngine.js';
 import { E2_EVENTS } from '../events/e2EventEmitter.js';
 
-/**
- * Recovery Manager for E2 (Offline Persistence & Queue Engine).
- *
- * Handles full state restoration after page reload, browser restart, or offline reconnection:
- *  1. Initializes IndexedDB and flushes any temporary in-memory fallback operations.
- *  2. Loads local document records and snapshots for the authenticated user.
- *  3. Restores pending operation queues and resets interrupted `sending` states.
- *  4. Restores independent `local` and `cloud` checkpoints.
- *  5. Restores `offlineSince`, recalculates offline duration, and restores 12h/24h flags.
- *  6. Replays operations into E3 (`RgaEngine`) for deterministic document reconstruction.
- */
 export class RecoveryManager {
-  constructor({
-    storage,
-    operationQueue,
-    checkpointManager,
-    offlineTracker,
-    emitter = null,
-  }) {
+  constructor({ storage, operationQueue, checkpointManager, offlineTracker, emitter = null }) {
     this.storage = storage;
     this.operationQueue = operationQueue;
     this.checkpointManager = checkpointManager;
@@ -27,24 +10,17 @@ export class RecoveryManager {
     this.emitter = emitter;
   }
 
-  /**
-   * Executes full workspace recovery on startup / reload for `userId`.
-   */
   async recoverWorkspace({ userId = null } = {}) {
     if (userId) {
       this.offlineTracker.setUserId(userId);
     }
 
-    // 1. Flush any temporary in-memory operations if storage is healthy
     await this.storage.flushMemoryFallback().catch(() => {});
 
-    // 2. Restore offline timestamp and recalculate duration & 12h/24h flag
     const offlineStatus = await this.offlineTracker.restore();
 
-    // 3. Load user's local document records
     const documents = await this.storage.listDocumentRecordsForUser(userId);
 
-    // 4. Restore queues & checkpoints for every document
     const documentRecoveries = {};
     for (const doc of documents) {
       const docId = doc.id || doc.documentId;
@@ -67,10 +43,6 @@ export class RecoveryManager {
     return summary;
   }
 
-  /**
-   * Restores a single document's pending operations, checkpoints, snapshot, and
-   * reconstructs its E3 RgaEngine state.
-   */
   async recoverDocument(
     documentId,
     { userId = null, siteId = null, rgaEngine = null, emitEvent = true } = {},
@@ -88,13 +60,11 @@ export class RecoveryManager {
         ...(siteId ? { siteId } : {}),
       });
 
-    // Replay all persisted operations through E3 RGA in causal order
     const totalOps = queueRestored.allOperations.length;
     if (totalOps > 0) {
       engine.applyOperations(queueRestored.allOperations, { enforceMaxBatch: false });
     }
 
-    // Sync local and cloud server version vectors into the E3 engine
     if (queueRestored.checkpoints.local?.serverVersionVector) {
       engine.acknowledgeServerVersionVector(
         'local',
@@ -109,7 +79,7 @@ export class RecoveryManager {
     }
 
     const recoveryOutcome = `restored ${totalOps}/${totalOps}`;
-    const text = totalOps > 0 ? engine.getText() : snapshot?.content ?? docRecord?.content ?? '';
+    const text = totalOps > 0 ? engine.getText() : (snapshot?.content ?? docRecord?.content ?? '');
 
     const result = {
       documentId,

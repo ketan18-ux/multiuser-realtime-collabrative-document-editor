@@ -1,34 +1,14 @@
-/**
- * Document Collaboration Room Manager for E4.
- *
- * Manages active connections per document room:
- *  - Supports multiple documents simultaneously.
- *  - Supports multiple collaborators per document.
- *  - Supports multiple concurrent connections/tabs from the same user safely.
- *  - Tracks lightweight collaborator presence (userId, displayName, status) without
- *    exposing sensitive fields (password hashes, session tokens).
- *  - Automatically cleans up empty rooms to prevent memory leaks.
- */
-export const DEFAULT_MAX_BUFFERED_BYTES = 1024 * 1024; // 1 MB slow-client buffer cap
+export const DEFAULT_MAX_BUFFERED_BYTES = 1024 * 1024;
 
 export class RoomManager {
   constructor({ maxBufferedAmountBytes = DEFAULT_MAX_BUFFERED_BYTES } = {}) {
     this.maxBufferedAmountBytes = maxBufferedAmountBytes;
-    /**
-     * docId -> Map<connectionId, { connectionId, ws, user: { id, name }, permission, joinedAt }>
-     * @type {Map<string, Map<string, object>>}
-     */
+
     this.rooms = new Map();
-    /**
-     * connectionId -> Set<docId>
-     * @type {Map<string, Set<string>>}
-     */
+
     this.connectionDocs = new Map();
   }
 
-  /**
-   * Adds an authenticated & authorized connection to `docId`'s room.
-   */
   joinRoom(docId, { connectionId, ws, user, permission }) {
     if (!docId || !connectionId || !user?.id) {
       throw new Error('joinRoom requires docId, connectionId, and authenticated user.');
@@ -48,6 +28,7 @@ export class RoomManager {
         name: user.name || 'Collaborator',
       },
       permission,
+      cursor: null,
       joinedAt: new Date().toISOString(),
     };
     room.set(connectionId, memberEntry);
@@ -66,9 +47,6 @@ export class RoomManager {
     };
   }
 
-  /**
-   * Removes `connectionId` from `docId`'s room and cleans up the room if empty.
-   */
   leaveRoom(docId, connectionId) {
     const room = this.rooms.get(docId);
     if (!room) return { removed: false, roomEmpty: true, collaborators: [] };
@@ -94,10 +72,6 @@ export class RoomManager {
     };
   }
 
-  /**
-   * Removes `connectionId` from all rooms it had joined (called on socket close/disconnect).
-   * Returns an array of `{ docId, user, collaborators }` for rooms that were affected.
-   */
   removeConnection(connectionId) {
     const docsForConn = this.connectionDocs.get(connectionId);
     if (!docsForConn) return [];
@@ -118,23 +92,21 @@ export class RoomManager {
     return affected;
   }
 
-  /**
-   * Returns true if `connectionId` is currently joined to `docId`.
-   */
   isMemberOfRoom(docId, connectionId) {
     return this.rooms.get(docId)?.has(connectionId) ?? false;
   }
 
-  /**
-   * Returns the room membership entry for `(docId, connectionId)`.
-   */
   getMemberEntry(docId, connectionId) {
     return this.rooms.get(docId)?.get(connectionId) ?? null;
   }
 
-  /**
-   * Returns deduplicated collaborator presence list for `docId` (safe public fields only).
-   */
+  updateCursor(docId, connectionId, cursor) {
+    const entry = this.getMemberEntry(docId, connectionId);
+    if (!entry) return false;
+    entry.cursor = cursor ?? null;
+    return true;
+  }
+
   getCollaborators(docId) {
     const room = this.rooms.get(docId);
     if (!room) return [];
@@ -146,16 +118,13 @@ export class RoomManager {
           userId: entry.user.id,
           displayName: entry.user.name,
           status: 'online',
+          ...(entry.cursor ? { cursor: entry.cursor } : {}),
         });
       }
     }
     return Array.from(byUserId.values());
   }
 
-  /**
-   * Broadcasts a serialized protocol message to all open sockets in `docId`,
-   * optionally excluding `excludeConnectionId`.
-   */
   broadcastToRoom(docId, serializedMessage, { excludeConnectionId = null } = {}) {
     const room = this.rooms.get(docId);
     if (!room) return 0;
@@ -166,8 +135,6 @@ export class RoomManager {
         continue;
       }
       if (entry.ws && entry.ws.readyState === 1) {
-        // Backpressure guard: skip paused/stalled sockets whose send queue exceeds the cap;
-        // they will reconcile via SYNC_REQ when their connection drains or reconnects.
         if (
           typeof entry.ws.bufferedAmount === 'number' &&
           entry.ws.bufferedAmount > this.maxBufferedAmountBytes
@@ -177,9 +144,7 @@ export class RoomManager {
         try {
           entry.ws.send(serializedMessage);
           sentCount += 1;
-        } catch {
-          // Ignore individual socket send errors; disconnect handler will clean up
-        }
+        } catch {}
       }
     }
     return sentCount;

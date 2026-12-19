@@ -35,7 +35,10 @@ export const Input = forwardRef(function Input(
         )}
       </div>
       {error && (
-        <p id={`${inputId}-error`} className="animate-fade-down text-xs font-medium text-[#FFC2BC] dark:text-red-400">
+        <p
+          id={`${inputId}-error`}
+          className="animate-fade-down text-xs font-medium text-[#FFC2BC] dark:text-red-400"
+        >
           {error}
         </p>
       )}

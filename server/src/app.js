@@ -17,13 +17,6 @@ import { createUserRoutes } from './routes/userRoutes.js';
 import { createAuthenticate } from './middleware/authenticate.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
-/**
- * Builds the Express application. Dependencies (config, database adapter) are
- * injected so tests can run the real app against an in-memory database.
- *
- * Returns the app with `app.locals.services` exposing the service layer, which
- * future transports (e.g. a WebSocket server) can reuse for authentication.
- */
 export function createApp({ config, db }) {
   const app = express();
 
@@ -49,7 +42,7 @@ export function createApp({ config, db }) {
         directives: {
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
-          // CodeMirror injects its theme styles at runtime.
+
           styleSrc: ["'self'", "'unsafe-inline'"],
           imgSrc: ["'self'", 'data:'],
           connectSrc: ["'self'"],
@@ -70,8 +63,7 @@ export function createApp({ config, db }) {
     cors((req, callback) => {
       const origin = req.get('origin');
       const sameOrigin = origin === `${req.protocol}://${req.get('host')}`;
-      // Same-origin and non-browser requests (no Origin header) are always allowed;
-      // cross-origin browser requests must come from an allow-listed client origin.
+
       if (origin && !sameOrigin && !config.clientOrigins.includes(origin)) {
         return callback(new Error('Not allowed by CORS'));
       }
@@ -88,7 +80,6 @@ export function createApp({ config, db }) {
   app.use(express.json({ limit: config.jsonBodyLimit }));
   app.use(cookieParser());
 
-  // API responses contain private data and must never be cached.
   app.use('/api', (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
@@ -104,12 +95,10 @@ export function createApp({ config, db }) {
     res.json({ status: 'ok', database: db.dialect, time: new Date().toISOString() });
   });
 
-  // Lightweight E1 RTT probe endpoint
   app.get('/api/ping', (_req, res) => {
     res.json({ status: 'ok', time: Date.now() });
   });
 
-  // Lightweight E1 downlink throughput probe endpoint (default 20 KB, max 64 KB)
   app.get('/api/blob', (req, res) => {
     const requested = Number.parseInt(req.query.size, 10);
     const size = Number.isInteger(requested) ? Math.min(65536, Math.max(1024, requested)) : 20480;
@@ -128,7 +117,10 @@ export function createApp({ config, db }) {
   );
   app.use(
     '/api/users',
-    createUserRoutes({ userController: createUserController({ userService: services.users }), authenticate }),
+    createUserRoutes({
+      userController: createUserController({ userService: services.users }),
+      authenticate,
+    }),
   );
   app.use(
     '/api/documents',
@@ -139,7 +131,6 @@ export function createApp({ config, db }) {
   );
   app.use('/api', notFoundHandler);
 
-  // Production: serve the built single-page application from the same origin.
   if (config.serveClient) {
     const indexHtml = path.join(config.clientDistPath, 'index.html');
     if (fs.existsSync(indexHtml)) {
@@ -149,7 +140,9 @@ export function createApp({ config, db }) {
         res.sendFile(indexHtml);
       });
     } else {
-      console.warn(`[app] SERVE_CLIENT is enabled but ${indexHtml} was not found. Run "npm run build".`);
+      console.warn(
+        `[app] SERVE_CLIENT is enabled but ${indexHtml} was not found. Run "npm run build".`,
+      );
     }
   }
 

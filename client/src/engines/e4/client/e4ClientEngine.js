@@ -49,12 +49,6 @@ function defaultWsUrl() {
   return 'ws://localhost:4000/ws';
 }
 
-/**
- * E4 — Real-Time Collaboration Communication Engine (Client Coordinator).
- *
- * Bridges CodeMirror 6, E3 (`RgaEngine`), E2 (`E2Engine`), E1 (`E1Engine`),
- * and the local/cloud WebSocket servers.
- */
 export class E4ClientEngine {
   constructor({
     docId,
@@ -110,7 +104,6 @@ export class E4ClientEngine {
     this.lastPongAt = null;
     this.lastConvergenceResult = null;
 
-    /** @type {Map<string, { msgId: string, serverId: string, ops: Array<object> }>} */
     this.inFlightBatches = new Map();
     this.seenMessageIds = new Set();
 
@@ -141,8 +134,7 @@ export class E4ClientEngine {
     return {
       docId: this.docId,
       connectionState: this.connectionState,
-      connectionStateLabel:
-        CONNECTION_STATE_LABELS[this.connectionState] || 'Disconnected',
+      connectionStateLabel: CONNECTION_STATE_LABELS[this.connectionState] || 'Disconnected',
       activeServerId: this.activeServerId,
       joinedRoom: this.joinedRoom,
       permission: this.permission,
@@ -209,9 +201,6 @@ export class E4ClientEngine {
     }
   }
 
-  /**
-   * Switches active communication between `'local'` and `'cloud'` server endpoints.
-   */
   async switchEndpoint(targetEndpoint) {
     if (!targetEndpoint || targetEndpoint === ENDPOINTS.NONE) {
       this.#closeCurrentSocket({ intentional: true });
@@ -236,10 +225,6 @@ export class E4ClientEngine {
     await this.connect();
   }
 
-  /**
-   * Opens the WebSocket connection to the selected server endpoint (`local` or `cloud`),
-   * joins the document room, and requests initial synchronization (`SYNC_REQ`).
-   */
   async connect() {
     if (this.e1Engine && this.#unsubE1.length === 0) {
       this.#bindE1Listeners();
@@ -256,7 +241,6 @@ export class E4ClientEngine {
       }
     }
 
-    // Prevent duplicate active connections
     if (this.ws && (this.ws.readyState === 0 || this.ws.readyState === 1)) {
       return true;
     }
@@ -313,16 +297,11 @@ export class E4ClientEngine {
       this.#handleSocketDisconnect(closeCode);
     });
 
-    addListener('error', () => {
-      // Close handler will manage state transition and reconnection
-    });
+    addListener('error', () => {});
 
     return true;
   }
 
-  /**
-   * Sends `JOIN_DOCUMENT` to the connected server.
-   */
   sendJoinDocument() {
     if (!this.ws || this.ws.readyState !== 1) return false;
     const frame = encodeMessage(MESSAGE_TYPES.JOIN_DOCUMENT, {
@@ -335,9 +314,6 @@ export class E4ClientEngine {
     return true;
   }
 
-  /**
-   * Sends `LEAVE_DOCUMENT` and optionally closes the connection.
-   */
   leaveDocument() {
     if (this.ws && this.ws.readyState === 1 && this.joinedRoom) {
       const frame = encodeMessage(MESSAGE_TYPES.LEAVE_DOCUMENT, {
@@ -350,9 +326,6 @@ export class E4ClientEngine {
     this.collaborators = [];
   }
 
-  /**
-   * Sends `SYNC_REQ` with E3's current version vector to reconcile history with the server.
-   */
   requestSync() {
     if (!this.ws || this.ws.readyState !== 1) return false;
     this.#setConnectionState(CONNECTION_STATES.SYNCHRONIZING);
@@ -367,10 +340,6 @@ export class E4ClientEngine {
     return true;
   }
 
-  /**
-   * Sends `DIGEST` containing the SHA-256 hash of E3's reconstructed text so the server
-   * can verify exact replica convergence (`CONVERGENCE_VERIFIED`) or trigger catch-up sync.
-   */
   verifyConvergence() {
     if (!this.ws || this.ws.readyState !== 1 || !this.joinedRoom) return false;
     const digest = computeDocumentDigest(this.rgaEngine.getText());
@@ -385,10 +354,6 @@ export class E4ClientEngine {
     this.ws.send(frame);
     return true;
   }
-
-  // ---------------------------------------------------------------------------
-  // Local Operations Flow: Editor -> E3 -> E2 (Persist FIRST) -> E1 -> E4 -> Server
-  // ---------------------------------------------------------------------------
 
   async handleLocalInsert(index, text) {
     const ops = this.rgaEngine.localInsert(index, text);
@@ -410,14 +375,9 @@ export class E4ClientEngine {
     return ops;
   }
 
-  /**
-   * Persists E3-generated operations durably in E2 FIRST, then triggers transmission
-   * according to E1's adaptive synchronization mode.
-   */
   async submitLocalOperations(ops = []) {
     if (!Array.isArray(ops) || ops.length === 0) return { persisted: 0, sent: false };
 
-    // Backpressure guard (LIM-01): pause transmission if E2 in-memory fallback buffer is saturated
     if (this.e2Engine?.storage?.isMemoryBufferFull?.()) {
       return {
         persisted: 0,
@@ -427,24 +387,31 @@ export class E4ClientEngine {
       };
     }
 
-    // 1. Write-ahead persistence in E2 IndexedDB BEFORE any network transmission
     await this.e2Engine.persistOperations(this.docId, ops, { userId: this.userId });
     this.pendingCount = await this.e2Engine.getPendingCount(this.docId, this.activeServerId);
 
-    // 2. Check E1 network classification and synchronization mode
     const mode = this.e1Engine ? this.e1Engine.getStatus().mode : SYNC_MODES.FULL;
     if (mode === SYNC_MODES.QUEUE || this.connectionState === CONNECTION_STATES.OFFLINE) {
       this.#setConnectionState(CONNECTION_STATES.OFFLINE);
-      return { persisted: ops.length, sent: false, mode: SYNC_MODES.QUEUE, pendingCount: this.pendingCount };
+      return {
+        persisted: ops.length,
+        sent: false,
+        mode: SYNC_MODES.QUEUE,
+        pendingCount: this.pendingCount,
+      };
     }
 
-    // 3. In Low connectivity (Delta mode) with coalescing window configured, coalesce bursts
     if (mode === SYNC_MODES.DELTA && this.deltaCoalesceWindowMs > 0) {
       this.#scheduleCoalescedDrain();
-      return { persisted: ops.length, sent: false, coalesced: true, mode, pendingCount: this.pendingCount };
+      return {
+        persisted: ops.length,
+        sent: false,
+        coalesced: true,
+        mode,
+        pendingCount: this.pendingCount,
+      };
     }
 
-    // 4. Otherwise drain pending queue from E2 immediately
     const drainResult = await this.drainPendingQueue();
     return {
       persisted: ops.length,
@@ -462,11 +429,6 @@ export class E4ClientEngine {
     }, this.deltaCoalesceWindowMs);
   }
 
-  /**
-   * Drains pending operations for `(this.docId, this.activeServerId)` from E2 in batches
-   * of at most `MAX_BATCH_OPERATIONS` (200), marks them `sending` in E2, and transmits
-   * each batch as a `DELTA` frame over WebSocket.
-   */
   async drainPendingQueue({ maxBatches = 10 } = {}) {
     if (!this.ws || this.ws.readyState !== 1 || !this.joinedRoom) {
       return { batchesSent: 0, opsSent: 0 };
@@ -482,14 +444,10 @@ export class E4ClientEngine {
     let opsSent = 0;
 
     while (batchesSent < maxBatches) {
-      const pendingOps = await this.e2Engine.getPendingOperations(
-        this.docId,
-        this.activeServerId,
-        {
-          maxBatchSize: MAX_BATCH_OPERATIONS,
-          includeSending: false,
-        },
-      );
+      const pendingOps = await this.e2Engine.getPendingOperations(this.docId, this.activeServerId, {
+        maxBatchSize: MAX_BATCH_OPERATIONS,
+        includeSending: false,
+      });
       if (pendingOps.length === 0) break;
 
       const marked = await this.e2Engine.markOperationsSending(
@@ -537,10 +495,6 @@ export class E4ClientEngine {
     return { batchesSent, opsSent };
   }
 
-  // ---------------------------------------------------------------------------
-  // Incoming Message Handling (CONNECTION_STATUS, SYNC_RESP, DELTA, ACK, PRESENCE, ERROR)
-  // ---------------------------------------------------------------------------
-
   async #handleIncomingMessage(rawData) {
     let envelope;
     try {
@@ -554,7 +508,6 @@ export class E4ClientEngine {
       return;
     }
 
-    // Deduplicate incoming message envelopes by msgId
     if (this.seenMessageIds.has(envelope.msgId)) {
       return;
     }
@@ -621,19 +574,13 @@ export class E4ClientEngine {
       if (serverVV) {
         this.rgaEngine.acknowledgeServerVersionVector(this.activeServerId, serverVV);
       }
-      // Immediately initiate SYNC_REQ upon joining the document room
+
       this.requestSync();
     } else if (status === 'left') {
       this.joinedRoom = false;
     }
   }
 
-  /**
-   * Notifies the editor about newly integrated remote operations. Must be called in the
-   * SAME synchronous tick as `rgaEngine.applyOperations`, before any `await`, so the
-   * editor document never lags behind the RGA (a lag lets the user type at positions
-   * computed against stale text, which misplaces or drops concurrent edits).
-   */
   #emitRemoteApplied(source, appliedOps) {
     if (!appliedOps || appliedOps.length === 0) return;
     this.emitter.emit(E4_EVENTS.REMOTE_OPERATIONS_APPLIED, {
@@ -649,9 +596,6 @@ export class E4ClientEngine {
     const { ops = [], serverVV = {} } = envelope.payload;
     const serverId = this.activeServerId;
 
-    // 1. Merge missing server operations through E3 and update the editor immediately.
-    //    The CRDT is the only source of truth: server snapshot text (`fullText`) is never
-    //    used to overwrite the editor, because doing so discards concurrent local edits.
     let appliedOps = [];
     if (ops.length > 0) {
       appliedOps = this.rgaEngine.applyOperations(ops, { enforceMaxBatch: false }).appliedOps;
@@ -659,11 +603,9 @@ export class E4ClientEngine {
       await this.e2Engine.persistOperations(this.docId, ops, { userId: this.userId });
     }
 
-    // 2. Update server checkpoint in E2 and E3
     await this.e2Engine.handleAcknowledgement(this.docId, serverId, ops, serverVV);
     this.rgaEngine.acknowledgeServerVersionVector(serverId, serverVV);
 
-    // 3. Drain any local pending operations that the server does not yet have
     await this.drainPendingQueue();
     this.pendingCount = await this.e2Engine.getPendingCount(this.docId, serverId);
     this.lastSyncedAt = new Date().toISOString();
@@ -688,26 +630,28 @@ export class E4ClientEngine {
 
     const serverId = this.activeServerId;
 
-    // 1. Apply remote operations through E3 RGA and update the editor in the same tick
     const applyRes = this.rgaEngine.applyOperations(ops, { enforceMaxBatch: false });
     this.#emitRemoteApplied('delta', applyRes.appliedOps);
 
-    // 2. Persist remote operations in E2 and mark them acknowledged on the source server
     await this.e2Engine.persistOperations(this.docId, ops, { userId: this.userId });
     await this.e2Engine.handleAcknowledgement(this.docId, serverId, ops, serverVV || null);
     if (serverVV) {
       this.rgaEngine.acknowledgeServerVersionVector(serverId, serverVV);
     }
 
-    // 3. If some operations are waiting for a missing ancestor, ask the server to fill the gap
     if (this.rgaEngine.holdBuffer.size > 0) {
       this.requestSync();
     }
   }
 
   async #onAck(envelope) {
-    const { forMsgId, acceptedOps = [], vvAfter = {}, accepted = 0, duplicates = 0 } =
-      envelope.payload;
+    const {
+      forMsgId,
+      acceptedOps = [],
+      vvAfter = {},
+      accepted = 0,
+      duplicates = 0,
+    } = envelope.payload;
     const inFlight = forMsgId ? this.inFlightBatches.get(forMsgId) : null;
     const serverId = inFlight?.serverId || this.activeServerId;
     const ackTargets = acceptedOps.length > 0 ? acceptedOps : inFlight?.ops || [];
@@ -716,7 +660,6 @@ export class E4ClientEngine {
       this.inFlightBatches.delete(forMsgId);
     }
 
-    // Forward acknowledgment to E2 so only acknowledged operations are marked synced for serverId
     const e2Ack = await this.e2Engine.handleAcknowledgement(
       this.docId,
       serverId,
@@ -731,11 +674,11 @@ export class E4ClientEngine {
       this.#setConnectionState(CONNECTION_STATES.SYNCHRONIZED);
     }
 
-    // Persist compact client sync telemetry in IndexedDB `metrics` (FR-5.1)
     if (typeof this.e2Engine.recordLocalMetric === 'function') {
       const mode = this.e1Engine ? this.e1Engine.getStatus().mode : SYNC_MODES.FULL;
       const fullBytes = new TextEncoder().encode(this.rgaEngine.getText()).length;
-      const payloadBytes = ackTargets.length > 0 ? new TextEncoder().encode(JSON.stringify(ackTargets)).length : 0;
+      const payloadBytes =
+        ackTargets.length > 0 ? new TextEncoder().encode(JSON.stringify(ackTargets)).length : 0;
       this.e2Engine
         .recordLocalMetric({
           docId: this.docId,
@@ -761,7 +704,6 @@ export class E4ClientEngine {
       pendingCount: e2Ack.pendingCount,
     });
 
-    // If more operations remain pending in E2, continue draining
     if (e2Ack.pendingCount > 0 && this.joinedRoom) {
       await this.drainPendingQueue();
     }
@@ -792,7 +734,6 @@ export class E4ClientEngine {
   async #onError(envelope) {
     const { code, message, forMsgId } = envelope.payload;
 
-    // If an error occurred for an in-flight DELTA batch, revert those operations to PENDING in E2
     if (forMsgId && this.inFlightBatches.has(forMsgId)) {
       const batch = this.inFlightBatches.get(forMsgId);
       this.inFlightBatches.delete(forMsgId);
@@ -809,10 +750,6 @@ export class E4ClientEngine {
       forMsgId,
     });
   }
-
-  // ---------------------------------------------------------------------------
-  // Disconnect, Reconnection & Shutdown
-  // ---------------------------------------------------------------------------
 
   async #failInFlightBatches(reason = 'WebSocket disconnected before acknowledgment.') {
     if (this.inFlightBatches.size === 0) return;
@@ -837,7 +774,6 @@ export class E4ClientEngine {
       return;
     }
 
-    // Do not auto-reconnect on terminal 4401 authentication rejection
     if (closeCode === 4401) {
       this.#setConnectionState(CONNECTION_STATES.DISCONNECTED);
       return;
@@ -870,9 +806,7 @@ export class E4ClientEngine {
             payload: { t: Date.now() },
           }),
         );
-      } catch {
-        // Ignore transient send errors; close listener will trigger reconnect
-      }
+      } catch {}
     }, this.heartbeatIntervalMs);
     this.#heartbeatTimer.unref?.();
   }
@@ -897,17 +831,10 @@ export class E4ClientEngine {
     if (socket) {
       try {
         socket.close();
-      } catch {
-        // Ignore close errors
-      }
+      } catch {}
     }
   }
 
-  /**
-   * Gracefully leaves the document room, cancels timers, and closes the WebSocket connection.
-   * Closes the socket synchronously before awaiting IndexedDB cleanup so a subsequent
-   * connect() call (e.g. under React StrictMode) is never clobbered.
-   */
   async disconnect() {
     this.#intentionallyClosed = true;
     this.reconnectionManager.cancel();
@@ -917,13 +844,37 @@ export class E4ClientEngine {
     await this.#failInFlightBatches('Client disconnected.');
   }
 
+  sendPresence({ status = 'online', cursor = null } = {}) {
+    if (!this.ws || this.ws.readyState !== 1 || !this.joinedRoom || !this.docId) {
+      return false;
+    }
+    try {
+      this.ws.send(
+        encodeMessage(MESSAGE_TYPES.PRESENCE, {
+          docId: this.docId,
+          payload: {
+            status,
+            ...(cursor &&
+            Number.isInteger(cursor.anchor) &&
+            cursor.anchor >= 0 &&
+            Number.isInteger(cursor.head) &&
+            cursor.head >= 0
+              ? { cursor: { anchor: cursor.anchor, head: cursor.head } }
+              : {}),
+          },
+        }),
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async shutdown() {
     for (const unsub of this.#unsubE1.splice(0)) {
       try {
         unsub();
-      } catch {
-        // Ignore unsubscribe errors
-      }
+      } catch {}
     }
     await this.disconnect();
   }

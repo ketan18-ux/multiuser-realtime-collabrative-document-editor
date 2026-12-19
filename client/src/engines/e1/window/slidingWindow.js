@@ -4,38 +4,19 @@ import {
   classifySample,
 } from '../classifier/networkClassifier.js';
 
-/**
- * Three-sample sliding measurement window per server endpoint.
- *
- * - Maintains at most `maxSize` (default 3) most recent probe samples.
- * - Evicts the oldest sample when a new sample is added beyond `maxSize`.
- * - Tracks consecutive probe timeouts/failures (`>= 3` consecutive timeouts -> immediate OFFLINE).
- * - Exposes window history and summary statistics for classification, debugging, and testing.
- */
 export class SlidingWindow {
   constructor({ maxSize = NETWORK_THRESHOLDS.SLIDING_WINDOW_SIZE } = {}) {
     if (!Number.isInteger(maxSize) || maxSize < 1) {
       throw new Error('SlidingWindow maxSize must be a positive integer.');
     }
     this.maxSize = maxSize;
-    /** @type {Array<object>} */
+
     this.samples = [];
     this.consecutiveFailures = 0;
     this.lastKnownDownlinkMbps = null;
     this.lastSuccessfulAt = null;
   }
 
-  /**
-   * Adds a new measurement sample to the sliding window (evicting the oldest if > maxSize).
-   *
-   * Sample fields:
-   *  - `rttMs`: number | null
-   *  - `downlinkMbps`: number | null | undefined
-   *  - `timedOut`: boolean
-   *  - `ok`: boolean (defaults to true if valid rttMs and not timedOut)
-   *  - `reuseLastDownlink`: boolean (if true and downlinkMbps is omitted, uses lastKnownDownlinkMbps)
-   *  - `measuredAt`: timestamp ms
-   */
   addSample(rawSample = {}) {
     const timedOut = Boolean(rawSample.timedOut);
     const hasValidRtt =
@@ -43,7 +24,9 @@ export class SlidingWindow {
       Number.isFinite(rawSample.rttMs) &&
       rawSample.rttMs >= 0;
     const ok =
-      rawSample.ok !== undefined ? Boolean(rawSample.ok) && !timedOut && hasValidRtt : !timedOut && hasValidRtt;
+      rawSample.ok !== undefined
+        ? Boolean(rawSample.ok) && !timedOut && hasValidRtt
+        : !timedOut && hasValidRtt;
 
     const hasExplicitDownlink =
       typeof rawSample.downlinkMbps === 'number' &&
@@ -96,18 +79,10 @@ export class SlidingWindow {
     return entry;
   }
 
-  /**
-   * Returns true if 3 consecutive probes have timed out or failed without response.
-   */
   hasReachedOfflineTimeoutThreshold() {
-    return (
-      this.consecutiveFailures >= NETWORK_THRESHOLDS.CONSECUTIVE_TIMEOUTS_FOR_OFFLINE
-    );
+    return this.consecutiveFailures >= NETWORK_THRESHOLDS.CONSECUTIVE_TIMEOUTS_FOR_OFFLINE;
   }
 
-  /**
-   * Returns a shallow copy of the current samples in the window (length <= 3).
-   */
   getSamples() {
     return [...this.samples];
   }
@@ -116,9 +91,6 @@ export class SlidingWindow {
     return this.samples.length;
   }
 
-  /**
-   * Computes aggregate metrics over the current 3-sample window.
-   */
   getWindowSummary() {
     const validRtts = this.samples
       .filter((s) => s.ok && typeof s.rttMs === 'number')
@@ -134,9 +106,7 @@ export class SlidingWindow {
 
     const sortedRtts = [...validRtts].sort((a, b) => a - b);
     const medianRttMs =
-      sortedRtts.length > 0
-        ? sortedRtts[Math.floor(sortedRtts.length / 2)]
-        : null;
+      sortedRtts.length > 0 ? sortedRtts[Math.floor(sortedRtts.length / 2)] : null;
 
     const averageDownlinkMbps =
       validDownlinks.length > 0

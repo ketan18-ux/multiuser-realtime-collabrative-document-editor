@@ -9,13 +9,6 @@ import {
 } from '../engines/e4/index.js';
 import { cacheDocument } from '../storage/indexedDB.js';
 
-/**
- * React hook binding a document editor session to E4 (`E4ClientEngine`),
- * E3 (`RgaEngine`), E2 (`E2Engine`), and E1 (`E1Engine`).
- *
- * `autoConnect` defaults to `true` so opening a document automatically starts
- * the collaboration session, connects E1 <-> E2 <-> E3 <-> E4, and cleans up on unmount.
- */
 export function useCollaborationSession({
   docId,
   userId = 'default',
@@ -25,6 +18,8 @@ export function useCollaborationSession({
 } = {}) {
   const sessionRef = useRef(null);
   const onRemoteTextRef = useRef(onRemoteText);
+  const cursorTimerRef = useRef(null);
+  const lastCursorRef = useRef(null);
 
   useEffect(() => {
     onRemoteTextRef.current = onRemoteText;
@@ -59,9 +54,7 @@ export function useCollaborationSession({
     };
   }
 
-  const [collabStatus, setCollabStatus] = useState(() =>
-    sessionRef.current.e4Engine.getStatus(),
-  );
+  const [collabStatus, setCollabStatus] = useState(() => sessionRef.current.e4Engine.getStatus());
   const [pendingCount, setPendingCount] = useState(0);
   const [offlineStatus, setOfflineStatus] = useState(() =>
     sessionRef.current.e2Engine.getOfflineStatus(),
@@ -85,18 +78,10 @@ export function useCollaborationSession({
           status.activeServerId || 'local',
         );
         setPendingCount(count);
-      } catch {
-        // Ignore transient IndexedDB read errors during teardown
-      }
+      } catch {}
     }
   }, []);
 
-  /**
-   * Merges operations into the local RGA and, if anything new was integrated, pushes the
-   * resulting text to the editor in the SAME synchronous tick. Keeping the editor and the
-   * RGA in lockstep is what makes concurrent edits from other tabs/users merge correctly:
-   * local CodeMirror positions are only valid while both hold identical text.
-   */
   const mergeOperationsIntoEditor = useCallback((ops) => {
     const current = sessionRef.current;
     if (!current || !Array.isArray(ops) || ops.length === 0) return [];
@@ -107,10 +92,6 @@ export function useCollaborationSession({
     return appliedOps;
   }, []);
 
-  /**
-   * Initializes/recovers the document's E2 queue & E3 RGA state when the editor opens a document.
-   * Preserves any unsynchronized offline operations from IndexedDB `opLog`.
-   */
   const initializeDocumentSession = useCallback(
     async (initialDoc, { fromCache = false } = {}) => {
       const current = sessionRef.current;
@@ -125,7 +106,6 @@ export function useCollaborationSession({
       const hasServerOps = !fromCache && Array.isArray(initialDoc?.ops);
 
       if (hasServerOps) {
-        // 1. Merge the server's canonical operations (CRDT merge — never a snapshot overwrite)
         if (initialDoc.ops.length > 0) {
           mergeOperationsIntoEditor(initialDoc.ops);
           await e2Engine.persistOperations(docId, initialDoc.ops, { userId });
@@ -140,7 +120,6 @@ export function useCollaborationSession({
           }
         }
 
-        // 2. Merge unacknowledged pending operations (this tab's or another tab's in the same browser)
         const pendingLocal = await e2Engine.getPendingOperations(docId, serverId, {
           includeSending: true,
           maxBatchSize: 0,
@@ -169,8 +148,6 @@ export function useCollaborationSession({
         return rgaEngine.rgaList.getTotalNodeCount() > 0 ? rgaEngine.getText() : resolvedText;
       }
 
-      // Offline load (fromCache) or test mock without server `ops` array:
-      // Recover all operations from IndexedDB `opLog`
       const recovered = await e2Engine.recoverDocument(docId, {
         userId,
         rgaEngine,
@@ -200,13 +177,6 @@ export function useCollaborationSession({
     [docId, userId, refreshStatus, mergeOperationsIntoEditor],
   );
 
-  /**
-   * Handles a local edit from CodeMirror 6 (`{ changeSets, text }`), routing every
-   * change set through E3 (RGA op generation) -> E2 (IndexedDB persistence) -> E1 (mode decision) -> E4 WebSocket.
-   *
-   * All change sets are applied to the RGA SYNCHRONOUSLY (no `await` in between) so a remote
-   * operation can never be integrated half-way through a local edit and shift its positions.
-   */
   const recordLocalEdit = useCallback(
     async ({ changeSets = [], text = '', title = '' } = {}) => {
       const current = sessionRef.current;
@@ -216,10 +186,7 @@ export function useCollaborationSession({
       const seedOps = [];
       const allGeneratedOps = [];
 
-      // --- synchronous section: keep RGA identical to the editor ---
       if (rgaEngine.rgaList.getTotalNodeCount() === 0) {
-        // Editing a document whose text was never seeded into the RGA: seed the pre-edit text first.
-        // Change sets arrive in descending order, so undo them from the last one to rebuild it.
         let preEditText = text;
         for (let i = changeSets.length - 1; i >= 0; i -= 1) {
           const cs = changeSets[i];
@@ -236,7 +203,6 @@ export function useCollaborationSession({
       for (const changeSet of changeSets) {
         allGeneratedOps.push(...rgaEngine.applyLocalChangeSet(changeSet));
       }
-      // --- end synchronous section ---
 
       if (seedOps.length > 0) {
         await e2Engine.persistOperations(docId, seedOps, { userId });
@@ -247,7 +213,6 @@ export function useCollaborationSession({
 
       const materializedText = rgaEngine.getText();
 
-      // Update local document cache & snapshot in IndexedDB immediately so offline reloads preserve the latest state
       await cacheDocument({
         id: docId,
         ...(title ? { title } : {}),
@@ -272,11 +237,6 @@ export function useCollaborationSession({
     [docId, userId, refreshStatus],
   );
 
-  /**
-   * Records that the active server has persisted operations after a successful HTTP save.
-   * When the server's version vector is supplied, only operations it actually covers are
-   * acknowledged — edits typed while the request was in flight stay pending and are sent later.
-   */
   const acknowledgeServerSync = useCallback(
     async ({ serverVV = null } = {}) => {
       const current = sessionRef.current;
@@ -284,8 +244,6 @@ export function useCollaborationSession({
       const { rgaEngine, e2Engine, e4Engine } = current;
       const serverId = e4Engine.activeServerId || 'local';
 
-      // If WebSocket is open and in room, drain any pending ops over WS so the server
-      // persists them in `ops`, broadcasts DELTA to other tabs, and replies with ACK.
       if (e4Engine.joinedRoom) {
         await e4Engine.drainPendingQueue().catch(() => {});
       }
@@ -298,13 +256,10 @@ export function useCollaborationSession({
         if (ack) e4Engine.pendingCount = ack.pendingCount;
         e4Engine.lastSyncedAt = new Date().toISOString();
       } else if (e4Engine.inFlightBatches.size === 0) {
-        // Legacy servers that do not report a version vector: acknowledge the full local history
         const allOps = rgaEngine.getOperations();
         const currentVV = rgaEngine.getVersionVectorObject();
         if (allOps.length > 0 || Object.keys(currentVV).length > 0) {
-          await e2Engine
-            .handleAcknowledgement(docId, serverId, allOps, currentVV)
-            .catch(() => {});
+          await e2Engine.handleAcknowledgement(docId, serverId, allOps, currentVV).catch(() => {});
           rgaEngine.acknowledgeServerVersionVector(serverId, currentVV);
           e4Engine.pendingCount = 0;
           e4Engine.lastSyncedAt = new Date().toISOString();
@@ -398,19 +353,55 @@ export function useCollaborationSession({
       if (Array.isArray(delta?.ops)) {
         return delta.ops;
       }
-    } catch {
-      // Fallback to full local operation list
-    }
+    } catch {}
     return current.rgaEngine?.getOperations() || [];
   }, []);
+
+  const sendCursorUpdate = useCallback((cursor) => {
+    const current = sessionRef.current;
+    if (!current || !cursor) return;
+    const anchor = Number(cursor.anchor);
+    const head = Number(cursor.head);
+    if (!Number.isInteger(anchor) || !Number.isInteger(head) || anchor < 0 || head < 0) return;
+
+    const prev = lastCursorRef.current;
+    if (prev && prev.anchor === anchor && prev.head === head) return;
+    lastCursorRef.current = { anchor, head };
+
+    if (cursorTimerRef.current) {
+      clearTimeout(cursorTimerRef.current);
+    }
+    cursorTimerRef.current = setTimeout(() => {
+      cursorTimerRef.current = null;
+      current.e4Engine.sendPresence({ status: 'online', cursor: { anchor, head } });
+    }, 80);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (cursorTimerRef.current) {
+        clearTimeout(cursorTimerRef.current);
+      }
+    };
+  }, []);
+
+  const collaboratorsList = collabStatus.collaborators || [];
+  const remoteCursors = collaboratorsList
+    .filter((c) => c.userId && c.userId !== userId && c.cursor)
+    .map((c) => ({
+      userId: c.userId,
+      name: c.displayName || c.name || 'Collaborator',
+      anchor: c.cursor.anchor,
+      head: c.cursor.head,
+    }));
 
   return {
     collabStatus,
     connectionState: collabStatus.connectionState || CONNECTION_STATES.DISCONNECTED,
     connectionStateLabel:
-      collabStatus.connectionStateLabel ||
-      CONNECTION_STATE_LABELS[CONNECTION_STATES.DISCONNECTED],
-    collaborators: collabStatus.collaborators || [],
+      collabStatus.connectionStateLabel || CONNECTION_STATE_LABELS[CONNECTION_STATES.DISCONNECTED],
+    collaborators: collaboratorsList,
+    remoteCursors,
     pendingCount,
     lastSyncedAt: collabStatus.lastSyncedAt || null,
     offlineStatus,
@@ -422,6 +413,7 @@ export function useCollaborationSession({
     recordLocalEdit,
     acknowledgeServerSync,
     getLocalOperations,
+    sendCursorUpdate,
     e4Engine: sessionRef.current.e4Engine,
     e2Engine: sessionRef.current.e2Engine,
     rgaEngine: sessionRef.current.rgaEngine,

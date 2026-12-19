@@ -167,7 +167,9 @@ export function DashboardPage() {
         {loading ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] py-20 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-none">
             <Spinner size="lg" label="Loading documents" />
-            <p className="mt-3 text-sm text-[#F2E7DB] dark:text-slate-400">Loading your documents…</p>
+            <p className="mt-3 text-sm text-[#F2E7DB] dark:text-slate-400">
+              Loading your documents…
+            </p>
           </div>
         ) : documents.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#A1816B] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] px-6 py-16 text-center shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-700 dark:bg-none dark:bg-slate-900 dark:shadow-none">

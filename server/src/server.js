@@ -50,7 +50,9 @@ async function main() {
   });
 
   const cleanup = setInterval(() => {
-    db.sessions.deleteExpired().catch((error) => console.error('[server] Session cleanup failed:', error));
+    db.sessions
+      .deleteExpired()
+      .catch((error) => console.error('[server] Session cleanup failed:', error));
   }, SESSION_CLEANUP_INTERVAL_MS);
   cleanup.unref();
 

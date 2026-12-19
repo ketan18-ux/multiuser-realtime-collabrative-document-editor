@@ -5,11 +5,15 @@ import { createApp } from '../../server/src/app.js';
 
 export const VALID_PASSWORD = 'Str0ngPassw0rd';
 
-/** Builds an isolated config; individual tests may override any section. */
 export function createTestConfig(overrides = {}) {
   return loadConfig({
-    // Tests must never pick up the developer's .env database (e.g. Supabase).
-    database: { client: 'sqlite', sqlitePath: ':memory:', postgresUrl: '', postgresSsl: false, postgresPoolMax: 5 },
+    database: {
+      client: 'sqlite',
+      sqlitePath: ':memory:',
+      postgresUrl: '',
+      postgresSsl: false,
+      postgresPoolMax: 5,
+    },
     auth: {
       jwtSecret: 'test-secret-that-is-long-enough-for-hs256-signing',
       bcryptRounds: 4,
@@ -26,7 +30,6 @@ export function createTestConfig(overrides = {}) {
   });
 }
 
-/** Starts the real Express app on a fresh database. */
 export async function createTestContext(overrides = {}) {
   const config = createTestConfig(overrides);
   const db = await connectDatabase(config.database);
@@ -40,8 +43,10 @@ export function uniqueEmail(prefix = 'user') {
   return `${prefix}.${Date.now()}.${counter}@example.com`;
 }
 
-/** Registers a user and returns a supertest agent that carries the session cookie. */
-export async function registerAndLogin(app, { name = 'Test User', email = uniqueEmail(), password = VALID_PASSWORD } = {}) {
+export async function registerAndLogin(
+  app,
+  { name = 'Test User', email = uniqueEmail(), password = VALID_PASSWORD } = {},
+) {
   const agent = request.agent(app);
   const response = await agent.post('/api/auth/register').send({ name, email, password });
   if (response.status !== 201) {

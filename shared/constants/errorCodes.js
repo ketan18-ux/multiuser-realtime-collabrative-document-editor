@@ -1,4 +1,3 @@
-/** Machine-readable error codes returned by the API (`error.code`). */
 export const ERROR_CODES = Object.freeze({
   VALIDATION_ERROR: 'VALIDATION_ERROR',
   EMAIL_IN_USE: 'EMAIL_IN_USE',

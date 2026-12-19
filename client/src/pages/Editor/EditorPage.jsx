@@ -5,11 +5,19 @@ import { validateDocumentTitle } from '@collab-editor/shared/validation';
 import { CodeEditor } from '../../editor/CodeEditor.jsx';
 import { Button } from '../../components/common/Button.jsx';
 import { Spinner } from '../../components/common/Spinner.jsx';
+import { ShareDocumentModal } from '../../components/documents/ShareDocumentModal.jsx';
+import { VersionHistoryModal } from '../../components/documents/VersionHistoryModal.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { usePreferences } from '../../context/PreferencesContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { documentService } from '../../services/documentService.js';
 import { cacheDocument } from '../../storage/indexedDB.js';
+import {
+  exportAsHtml,
+  exportAsMarkdown,
+  exportAsText,
+  readImportedFile,
+} from '../../utils/documentIO.js';
 import { countWordsAndChars, formatFullDateTime } from '../../utils/formatters.js';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus.js';
 import { useCollaborationSession } from '../../hooks/useCollaborationSession.js';
@@ -43,6 +51,7 @@ export function EditorPage() {
   const { preferences, resolvedTheme } = usePreferences();
 
   const editorRef = useRef(null);
+  const importInputRef = useRef(null);
   const autosaveTimerRef = useRef(null);
   const latestStateRef = useRef({ title: '', content: '' });
   const lastSavedRef = useRef({ title: '', content: '' });
@@ -56,6 +65,9 @@ export function EditorPage() {
   const [loadError, setLoadError] = useState('');
   const [titleError, setTitleError] = useState('');
   const [showShareForm, setShowShareForm] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
   const [shareEmail, setShareEmail] = useState('');
   const [sharePermission, setSharePermission] = useState('edit');
   const [sharing, setSharing] = useState(false);
@@ -67,6 +79,7 @@ export function EditorPage() {
   const {
     connectionStateLabel,
     collaborators,
+    remoteCursors,
     pendingCount,
     lastSyncedAt,
     offlineStatus,
@@ -77,13 +90,13 @@ export function EditorPage() {
     recordLocalEdit,
     acknowledgeServerSync,
     getLocalOperations,
+    sendCursorUpdate,
   } = useCollaborationSession({
     docId: id,
     userId: user?.id || 'default',
     e1Engine,
     autoConnect: true,
     onRemoteText: (nextText) => {
-      // Update CodeMirror synchronously so it never lags behind the CRDT, then mirror into React state
       editorRef.current?.applyRemoteText(nextText);
       setContent(nextText);
       latestStateRef.current = { ...latestStateRef.current, content: nextText };
@@ -95,7 +108,6 @@ export function EditorPage() {
     latestStateRef.current = { title, content };
   }, [title, content]);
 
-  // Load document on mount / id change (with offline IndexedDB + E2 recovery fallback)
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -119,7 +131,6 @@ export function EditorPage() {
       } catch (err) {
         if (err?.name === 'AbortError' || !active) return;
 
-        // Offline fallback: restore previously opened document from IndexedDB + E2 operation log
         if (err?.status === 0 || err?.code === 'NETWORK_ERROR') {
           await e1Engine.handleBrowserOfflineEvent().catch(() => {});
         }
@@ -137,8 +148,7 @@ export function EditorPage() {
             title: cachedDoc.title || 'Untitled document',
             content: resolvedText,
           };
-          // Mark server lastSavedRef as stale (null) so that once connectivity returns,
-          // persistDocument pushes the offline changes to the backend server.
+
           lastSavedRef.current = {
             title: '',
             content: null,
@@ -177,7 +187,6 @@ export function EditorPage() {
         autosaveTimerRef.current = null;
       }
 
-      // Always persist locally in IndexedDB first so offline edits are never lost
       const nowIso = new Date().toISOString();
       await cacheDocument({
         ...(documentMeta || {}),
@@ -197,7 +206,9 @@ export function EditorPage() {
 
       if (isCurrentlyOffline) {
         setDocumentMeta((prev) =>
-          prev ? { ...prev, title: trimmedTitle, content: currentContent, updatedAt: nowIso } : prev,
+          prev
+            ? { ...prev, title: trimmedTitle, content: currentContent, updatedAt: nowIso }
+            : prev,
         );
         setSaveStatus('saved_offline');
         if (!silent) toast.info('Saved locally in IndexedDB (offline).');
@@ -264,8 +275,6 @@ export function EditorPage() {
     ],
   );
 
-  // When WebSocket ACK confirms all content ops are persisted on the server (and title hasn't changed),
-  // mark the document as saved immediately without waiting for a redundant HTTP PUT timer.
   useEffect(() => {
     if (
       saveStatus === 'unsaved' &&
@@ -283,7 +292,6 @@ export function EditorPage() {
     }
   }, [saveStatus, connectionStateLabel, pendingCount, title, content]);
 
-  // When connectivity recovers after offline editing/saving, automatically sync snapshot & flush pending ops
   useEffect(() => {
     if (
       networkState.classification !== 'offline' &&
@@ -293,8 +301,6 @@ export function EditorPage() {
     }
   }, [saveStatus, pendingCount, networkState.classification, persistDocument]);
 
-  // Continuous background reconciliation (every 2.5s when online & clean) to ensure
-  // multi-browser edits, title changes, and collaborator lists stay synchronized across Chrome & Edge
   useEffect(() => {
     if (
       loading ||
@@ -319,8 +325,6 @@ export function EditorPage() {
         const remoteDoc = await documentService.getById(id);
         if (!remoteDoc || autosaveTimerRef.current !== null) return;
 
-        // If the server's updatedAt timestamp has not changed since our last check,
-        // do not touch editor content or re-run session initialization (prevents any flicker/blinking)
         if (remoteDoc.updatedAt && remoteDoc.updatedAt === lastRemoteUpdatedAtRef.current) {
           setDocumentMeta((prev) =>
             prev?.members?.length !== remoteDoc.members?.length ? remoteDoc : prev,
@@ -348,9 +352,7 @@ export function EditorPage() {
           latestStateRef.current = { ...latestStateRef.current, content: resolvedText };
           lastSavedRef.current = { ...lastSavedRef.current, content: resolvedText };
         }
-      } catch {
-        // Ignore transient background poll errors
-      }
+      } catch {}
     }, 2500);
 
     return () => clearInterval(timer);
@@ -374,7 +376,6 @@ export function EditorPage() {
     }, delay);
   }, [canEdit, preferences.editor.autosaveDelayMs, persistDocument]);
 
-  // Ctrl+S / Cmd+S shortcut
   useEffect(() => {
     const onKeyDown = (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -409,18 +410,47 @@ export function EditorPage() {
     }).catch(() => {});
   }
 
+  async function handleImportFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !canEdit) return;
+    try {
+      const imported = await readImportedFile(file);
+      const nextTitle =
+        title.trim() === '' || title.trim() === 'Untitled document' ? imported.title : title;
+      setTitle(nextTitle);
+      setContent(imported.content);
+      latestStateRef.current = { title: nextTitle, content: imported.content };
+      setSaveStatus('unsaved');
+      scheduleAutosave();
+      toast.success(`Imported ${file.name}.`);
+    } catch (err) {
+      toast.error(err?.message || 'Could not import file.');
+    }
+  }
+
+  function handleSnapshotRestored(updatedDoc) {
+    if (!updatedDoc) return;
+    const nextTitle = updatedDoc.title ?? title;
+    const nextContent = updatedDoc.content ?? '';
+    setDocumentMeta(updatedDoc);
+    setTitle(nextTitle);
+    setContent(nextContent);
+    latestStateRef.current = { title: nextTitle, content: nextContent };
+    lastSavedRef.current = { title: nextTitle, content: nextContent };
+    setSaveStatus('saved');
+    initializeDocumentSession(updatedDoc, { fromCache: false }).catch(() => {});
+  }
+
   const documentUsers = useMemo(() => {
     const byId = new Map();
     const onlineIds = new Set(collaborators.map((c) => c.userId));
 
-    // 1. Document owner
     if (documentMeta?.ownerId) {
       byId.set(documentMeta.ownerId, {
         userId: documentMeta.ownerId,
         name:
-          (user?.id === documentMeta.ownerId && user?.name) ||
-          documentMeta.ownerName ||
-          'Owner',
+          (user?.id === documentMeta.ownerId && user?.name) || documentMeta.ownerName || 'Owner',
         role: 'owner',
         isCurrentUser: user?.id === documentMeta.ownerId,
         isOnline:
@@ -429,7 +459,6 @@ export function EditorPage() {
       });
     }
 
-    // 2. All document members from backend
     if (Array.isArray(documentMeta?.members)) {
       for (const m of documentMeta.members) {
         const uid = m.userId || m.id;
@@ -447,13 +476,11 @@ export function EditorPage() {
           role: m.permissionLevel || existing?.role || 'edit',
           isCurrentUser: user?.id === uid,
           isOnline:
-            onlineIds.has(uid) ||
-            (user?.id === uid && networkState.classification !== 'offline'),
+            onlineIds.has(uid) || (user?.id === uid && networkState.classification !== 'offline'),
         });
       }
     }
 
-    // 3. All live online collaborators from E4 WebSocket room presence
     for (const c of collaborators) {
       const uid = c.userId;
       if (!uid) continue;
@@ -466,16 +493,12 @@ export function EditorPage() {
           c.name ||
           existing?.name ||
           'Collaborator',
-        role:
-          c.permission ||
-          existing?.role ||
-          (uid === documentMeta?.ownerId ? 'owner' : 'edit'),
+        role: c.permission || existing?.role || (uid === documentMeta?.ownerId ? 'owner' : 'edit'),
         isCurrentUser: user?.id === uid,
         isOnline: true,
       });
     }
 
-    // 4. Always ensure the current user is shown
     if (user?.id && !byId.has(user.id)) {
       byId.set(user.id, {
         userId: user.id,
@@ -539,7 +562,6 @@ export function EditorPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#EFEBE4] text-[#2F231B] dark:bg-slate-950 dark:text-slate-100">
-      {/* Top editor bar */}
       <header className="animate-fade-down sticky top-0 z-20 border-b border-[#DDD5C8] bg-[#EFEBE4]/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -580,7 +602,9 @@ export function EditorPage() {
                     : 'border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200'
                 }`}
               >
-                {offlineStatus.flag === 'longterm' ? '24h+ Long-Term Offline' : '12h+ Extended Offline'}
+                {offlineStatus.flag === 'longterm'
+                  ? '24h+ Long-Term Offline'
+                  : '12h+ Extended Offline'}
               </span>
             )}
 
@@ -592,6 +616,80 @@ export function EditorPage() {
             >
               {SAVE_STATUS_LABELS[saveStatus] || 'Saved'}
             </span>
+
+            <div className="relative">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setShowExportMenu((prev) => !prev)}
+              >
+                Export
+              </Button>
+              {showExportMenu && (
+                <div className="absolute right-0 z-30 mt-1 w-44 rounded-lg border border-[#D4CBBF] bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportAsMarkdown(title, content);
+                      setShowExportMenu(false);
+                      toast.success('Exported Markdown file.');
+                    }}
+                    className="block w-full rounded px-3 py-1.5 text-left text-xs text-[#2F2118] hover:bg-[#F3EFE8] dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Export Markdown (.md)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportAsText(title, content);
+                      setShowExportMenu(false);
+                      toast.success('Exported plain text file.');
+                    }}
+                    className="block w-full rounded px-3 py-1.5 text-left text-xs text-[#2F2118] hover:bg-[#F3EFE8] dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Export Text (.txt)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportAsHtml(title, content);
+                      setShowExportMenu(false);
+                      toast.success('Exported HTML file.');
+                    }}
+                    className="block w-full rounded px-3 py-1.5 text-left text-xs text-[#2F2118] hover:bg-[#F3EFE8] dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Export HTML (.html)
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {canEdit && (
+              <>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".md,.markdown,.txt,text/plain,text/markdown"
+                  className="hidden"
+                  onChange={handleImportFile}
+                />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => importInputRef.current?.click()}
+                >
+                  Import
+                </Button>
+              </>
+            )}
+
+            <Button size="sm" variant="secondary" onClick={() => setShowHistoryModal(true)}>
+              History
+            </Button>
+
+            <Button size="sm" variant="secondary" onClick={() => setShowShareModal(true)}>
+              Share
+            </Button>
 
             {canEdit ? (
               <Button
@@ -609,7 +707,6 @@ export function EditorPage() {
           </div>
         </div>
 
-        {/* Top Telemetry & Document Parameters Bar (E1, E2, E4 & Document Stats) */}
         <div className="border-t border-[#D8D0C5] bg-[#ECE6DC] py-2 text-xs text-[#5C4637] shadow-2xs dark:border-slate-800 dark:bg-none dark:from-slate-900 dark:via-slate-900/95 dark:to-slate-900 dark:bg-slate-900 dark:text-slate-300">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -703,12 +800,8 @@ export function EditorPage() {
             </div>
           </div>
 
-          {/* Active Collaborators & Document Users Bar */}
           <div className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center justify-between gap-2 border-t border-slate-200/60 px-4 pt-2 sm:px-6 dark:border-slate-800/70">
-            <div
-              data-testid="active-users-list"
-              className="flex flex-wrap items-center gap-1.5"
-            >
+            <div data-testid="active-users-list" className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
                 Users ({documentUsers.length}):
               </span>
@@ -750,7 +843,10 @@ export function EditorPage() {
                     + Add User
                   </button>
                 ) : (
-                  <form onSubmit={handleAddCollaborator} className="animate-fade-in flex flex-wrap items-center gap-1.5">
+                  <form
+                    onSubmit={handleAddCollaborator}
+                    className="animate-fade-in flex flex-wrap items-center gap-1.5"
+                  >
                     <input
                       type="email"
                       value={shareEmail}
@@ -792,7 +888,6 @@ export function EditorPage() {
           </div>
         </div>
 
-        {/* Formatting toolbar */}
         {canEdit && (
           <div className="border-t border-[#D8D0C5] bg-[#E4DDD2]/80 dark:border-slate-800/80 dark:bg-slate-900/60">
             <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-1.5 sm:px-6">
@@ -858,7 +953,6 @@ export function EditorPage() {
         )}
       </header>
 
-      {/* Main editor surface */}
       <main className="animate-fade-up mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 px-4 py-6 sm:px-6">
         {(memoryBufferFull || storageWarning) && (
           <div
@@ -881,6 +975,8 @@ export function EditorPage() {
           value={content}
           onChange={handleContentChange}
           onLocalEdit={handleLocalEdit}
+          onSelectionChange={sendCursorUpdate}
+          remoteCursors={remoteCursors}
           readOnly={!canEdit || memoryBufferFull}
           dark={resolvedTheme === 'dark'}
           fontSize={preferences.editor.fontSize}
@@ -890,6 +986,24 @@ export function EditorPage() {
           className="flex-1 shadow-xs"
         />
       </main>
+
+      <ShareDocumentModal
+        open={showShareModal}
+        documentMeta={documentMeta}
+        currentUserId={user?.id}
+        onClose={() => setShowShareModal(false)}
+        onMembersUpdated={(members) =>
+          setDocumentMeta((prev) => (prev ? { ...prev, members } : prev))
+        }
+      />
+
+      <VersionHistoryModal
+        open={showHistoryModal}
+        docId={id}
+        canEdit={canEdit}
+        onClose={() => setShowHistoryModal(false)}
+        onRestored={handleSnapshotRestored}
+      />
     </div>
   );
 }

@@ -8,13 +8,15 @@ import {
   editorCompartments,
   REMOTE_EDIT_ANNOTATION,
 } from './editorExtensions.js';
+import { setRemoteCursorsEffect } from './remoteCursorsExtension.js';
 
-// CodeMirror 6 wrapper decoupled from persistence and sync engines.
 export const CodeEditor = forwardRef(function CodeEditor(
   {
     value = '',
     onChange,
     onLocalEdit,
+    onSelectionChange,
+    remoteCursors = [],
     readOnly = false,
     dark = false,
     fontSize = 15,
@@ -31,6 +33,7 @@ export const CodeEditor = forwardRef(function CodeEditor(
   const viewRef = useRef(null);
   const onChangeRef = useRef(onChange);
   const onLocalEditRef = useRef(onLocalEdit);
+  const onSelectionChangeRef = useRef(onSelectionChange);
   const isApplyingExternalValueRef = useRef(false);
 
   useEffect(() => {
@@ -41,7 +44,10 @@ export const CodeEditor = forwardRef(function CodeEditor(
     onLocalEditRef.current = onLocalEdit;
   }, [onLocalEdit]);
 
-  // Mount CodeMirror once
+  useEffect(() => {
+    onSelectionChangeRef.current = onSelectionChange;
+  }, [onSelectionChange]);
+
   useEffect(() => {
     if (!containerRef.current) return undefined;
 
@@ -64,6 +70,10 @@ export const CodeEditor = forwardRef(function CodeEditor(
           if (isApplyingExternalValueRef.current) return;
           onLocalEditRef.current?.({ changeSets, text: nextDoc, update });
         },
+        onSelectionChange: (selection) => {
+          if (isApplyingExternalValueRef.current) return;
+          onSelectionChangeRef.current?.(selection);
+        },
       }),
     });
 
@@ -77,10 +87,8 @@ export const CodeEditor = forwardRef(function CodeEditor(
       view.destroy();
       viewRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Reconfigure theme & editor preferences dynamically
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
@@ -98,9 +106,14 @@ export const CodeEditor = forwardRef(function CodeEditor(
     });
   }, [dark, fontSize, showLineNumbers, wordWrap, tabSize, readOnly]);
 
-  // Sync external value changes (e.g. initial load or remote CRDT updates)
-  // Uses minimal prefix/suffix diffing + REMOTE_EDIT_ANNOTATION so remote edits
-  // preserve the local user's cursor/selection and never echo back as local edits.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: setRemoteCursorsEffect.of(remoteCursors),
+    });
+  }, [remoteCursors]);
+
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
@@ -133,17 +146,11 @@ export const CodeEditor = forwardRef(function CodeEditor(
     }
   }, [value]);
 
-  // Expose imperative formatting & focus helpers for toolbar actions
   useImperativeHandle(ref, () => ({
     focus() {
       viewRef.current?.focus();
     },
-    /**
-     * Synchronously replaces the editor document with `nextText` (the CRDT's materialized
-     * text) using a minimal prefix/suffix diff. Runs immediately — not through React state —
-     * so the editor can never lag behind the RGA when the user types right after a remote edit.
-     * The local cursor/selection is mapped through the change automatically by CodeMirror.
-     */
+
     applyRemoteText(nextText) {
       const view = viewRef.current;
       if (!view || typeof nextText !== 'string') return false;
@@ -151,7 +158,10 @@ export const CodeEditor = forwardRef(function CodeEditor(
       if (current === nextText) return false;
       let prefixLen = 0;
       const minLen = Math.min(current.length, nextText.length);
-      while (prefixLen < minLen && current.charCodeAt(prefixLen) === nextText.charCodeAt(prefixLen)) {
+      while (
+        prefixLen < minLen &&
+        current.charCodeAt(prefixLen) === nextText.charCodeAt(prefixLen)
+      ) {
         prefixLen += 1;
       }
       let suffixLen = 0;

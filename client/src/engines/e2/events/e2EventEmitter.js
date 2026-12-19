@@ -1,6 +1,3 @@
-/**
- * Event names emitted by E2 (Offline Persistence & Queue Engine).
- */
 export const E2_EVENTS = Object.freeze({
   OPERATION_PERSISTED: 'operationPersisted',
   PENDING_QUEUE_UPDATED: 'pendingQueueUpdated',
@@ -16,7 +13,6 @@ export const E2_EVENTS = Object.freeze({
 
 export class E2EventEmitter {
   constructor() {
-    /** @type {Map<string, Set<Function>>} */
     this.listeners = new Map();
   }
 
@@ -47,9 +43,7 @@ export class E2EventEmitter {
     for (const listener of Array.from(bucket)) {
       try {
         listener(payload);
-      } catch {
-        // Listener errors must not break engine execution
-      }
+      } catch {}
     }
   }
 

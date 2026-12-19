@@ -1,6 +1,5 @@
 import { ERROR_CODES } from '@collab-editor/shared/constants';
 
-/** Error carrying an HTTP status and a machine-readable code; rendered by errorHandler. */
 export class HttpError extends Error {
   constructor(status, code, message, details) {
     super(message);
@@ -11,7 +10,12 @@ export class HttpError extends Error {
   }
 
   static badRequest(message, fields) {
-    return new HttpError(400, ERROR_CODES.VALIDATION_ERROR, message, fields ? { fields } : undefined);
+    return new HttpError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      message,
+      fields ? { fields } : undefined,
+    );
   }
 
   static unauthorized(message = 'Authentication required.', code = ERROR_CODES.UNAUTHENTICATED) {
