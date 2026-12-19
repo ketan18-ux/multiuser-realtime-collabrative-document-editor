@@ -58,7 +58,7 @@ export function ProfilePage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-2xl space-y-6">
-        <div>
+        <div className="animate-fade-up">
           <h1 className="text-2xl font-bold tracking-tight text-[#2F1F14] dark:text-white">
             Profile
           </h1>
@@ -67,9 +67,12 @@ export function ProfilePage() {
           </p>
         </div>
 
-        <section className="rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs">
+        <section
+          className="animate-fade-up rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] transition-shadow duration-300 hover:shadow-[0_1px_0_rgba(255,248,240,0.28)_inset,0_14px_30px_-8px_rgba(58,39,26,0.42),0_4px_10px_-2px_rgba(58,39,26,0.24)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
+          style={{ animationDelay: '60ms' }}
+        >
           <div className="flex items-center gap-4 border-b border-[#845D41] pb-6 dark:border-slate-800">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FAF3E6] text-lg font-semibold text-[#6E4B32] dark:bg-blue-600 dark:text-white">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FAF3E6] text-lg font-semibold text-[#6E4B32] transition-transform duration-200 hover:scale-105 dark:bg-blue-600 dark:text-white">
               {getInitials(user?.name)}
             </div>
             <div>
@@ -108,7 +111,10 @@ export function ProfilePage() {
           </form>
         </section>
 
-        <section className="rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs">
+        <section
+          className="animate-fade-up rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] transition-shadow duration-300 hover:shadow-[0_1px_0_rgba(255,248,240,0.28)_inset,0_14px_30px_-8px_rgba(58,39,26,0.42),0_4px_10px_-2px_rgba(58,39,26,0.24)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
+          style={{ animationDelay: '120ms' }}
+        >
           <h2 className="text-base font-semibold text-[#FFF7EB] dark:text-white">
             Account information
           </h2>

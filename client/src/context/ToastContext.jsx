@@ -45,7 +45,7 @@ export function ToastProvider({ children }) {
           <div
             key={toast.id}
             role="status"
-            className={`pointer-events-auto flex items-start justify-between gap-3 rounded-lg border px-4 py-3 shadow-lg transition-colors ${
+            className={`animate-toast-in pointer-events-auto flex items-start justify-between gap-3 rounded-lg border px-4 py-3 shadow-lg transition-all duration-200 hover:-translate-y-0.5 ${
               toast.type === 'error'
                 ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/90 dark:text-red-100'
                 : toast.type === 'success'
@@ -61,7 +61,7 @@ export function ToastProvider({ children }) {
               type="button"
               onClick={() => dismiss(toast.id)}
               aria-label="Dismiss notification"
-              className="rounded p-0.5 text-current opacity-60 hover:opacity-100"
+              className="rounded p-0.5 text-current opacity-60 transition-all duration-150 hover:rotate-90 hover:scale-110 hover:opacity-100 active:scale-90"
             >
               ×
             </button>

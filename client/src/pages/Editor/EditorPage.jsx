@@ -540,12 +540,12 @@ export function EditorPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#EFEBE4] text-[#2F231B] dark:bg-slate-950 dark:text-slate-100">
       {/* Top editor bar */}
-      <header className="sticky top-0 z-20 border-b border-[#DDD5C8] bg-[#EFEBE4]/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <header className="animate-fade-down sticky top-0 z-20 border-b border-[#DDD5C8] bg-[#EFEBE4]/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Link
               to="/dashboard"
-              className="rounded-lg border border-[#D4CBBF] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-medium text-[#2F2118] hover:bg-[#E4DDD2] dark:border-slate-700 dark:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-lg border border-[#D4CBBF] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-medium text-[#2F2118] transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-[#E4DDD2] active:translate-y-0 active:scale-95 dark:border-slate-700 dark:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800"
             >
               ← Dashboard
             </Link>
@@ -586,7 +586,7 @@ export function EditorPage() {
 
             <span
               data-testid="save-status"
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all duration-200 ${
                 SAVE_STATUS_STYLES[saveStatus] || SAVE_STATUS_STYLES.saved
               }`}
             >
@@ -716,7 +716,7 @@ export function EditorPage() {
                 <span
                   key={u.userId}
                   data-testid="document-user-badge"
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium shadow-2xs ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 ${
                     u.isOnline
                       ? 'border-emerald-200 bg-emerald-50/90 text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/70 dark:text-emerald-200'
                       : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -745,25 +745,25 @@ export function EditorPage() {
                   <button
                     type="button"
                     onClick={() => setShowShareForm(true)}
-                    className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                    className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-blue-100 active:translate-y-0 active:scale-95 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
                   >
                     + Add User
                   </button>
                 ) : (
-                  <form onSubmit={handleAddCollaborator} className="flex flex-wrap items-center gap-1.5">
+                  <form onSubmit={handleAddCollaborator} className="animate-fade-in flex flex-wrap items-center gap-1.5">
                     <input
                       type="email"
                       value={shareEmail}
                       onChange={(e) => setShareEmail(e.target.value)}
                       placeholder="User email to add…"
                       required
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 transition-colors focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
                     <select
                       value={sharePermission}
                       onChange={(e) => setSharePermission(e.target.value)}
                       aria-label="Collaborator permission"
-                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 transition-colors focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
                       <option value="edit">Can edit</option>
                       <option value="view">View only</option>
@@ -771,7 +771,7 @@ export function EditorPage() {
                     <button
                       type="submit"
                       disabled={sharing}
-                      className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                      className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-blue-700 active:scale-95 disabled:opacity-50"
                     >
                       {sharing ? 'Adding…' : 'Add'}
                     </button>
@@ -781,7 +781,7 @@ export function EditorPage() {
                         setShowShareForm(false);
                         setShareEmail('');
                       }}
-                      className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-slate-100 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                     >
                       Cancel
                     </button>
@@ -799,7 +799,7 @@ export function EditorPage() {
               <button
                 type="button"
                 onClick={() => editorRef.current?.toggleLinePrefix('# ')}
-                className="rounded px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded px-2 py-1 text-xs font-semibold text-slate-700 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-slate-200/70 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-800"
                 title="Heading 1"
               >
                 H1
@@ -807,7 +807,7 @@ export function EditorPage() {
               <button
                 type="button"
                 onClick={() => editorRef.current?.toggleLinePrefix('## ')}
-                className="rounded px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded px-2 py-1 text-xs font-semibold text-slate-700 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-slate-200/70 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-800"
                 title="Heading 2"
               >
                 H2
@@ -816,7 +816,7 @@ export function EditorPage() {
               <button
                 type="button"
                 onClick={() => editorRef.current?.wrapSelection('**', '**', 'bold text')}
-                className="rounded px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded px-2 py-1 text-xs font-bold text-slate-700 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-slate-200/70 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-800"
                 title="Bold"
               >
                 B
@@ -824,7 +824,7 @@ export function EditorPage() {
               <button
                 type="button"
                 onClick={() => editorRef.current?.wrapSelection('*', '*', 'italic text')}
-                className="rounded px-2 py-1 text-xs italic text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded px-2 py-1 text-xs italic text-slate-700 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-slate-200/70 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-800"
                 title="Italic"
               >
                 I
@@ -832,7 +832,7 @@ export function EditorPage() {
               <button
                 type="button"
                 onClick={() => editorRef.current?.wrapSelection('`', '`', 'code')}
-                className="rounded px-2 py-1 font-mono text-xs text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded px-2 py-1 font-mono text-xs text-slate-700 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-slate-200/70 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-800"
                 title="Inline code"
               >
                 {'</>'}
@@ -840,7 +840,7 @@ export function EditorPage() {
               <button
                 type="button"
                 onClick={() => editorRef.current?.toggleLinePrefix('- ')}
-                className="rounded px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded px-2 py-1 text-xs font-medium text-slate-700 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-slate-200/70 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-800"
                 title="Bullet list"
               >
                 • List
@@ -848,7 +848,7 @@ export function EditorPage() {
               <button
                 type="button"
                 onClick={() => editorRef.current?.toggleLinePrefix('> ')}
-                className="rounded px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="rounded px-2 py-1 text-xs font-medium text-slate-700 transition-all duration-150 hover:-translate-y-0.5 hover:scale-105 hover:bg-slate-200/70 active:scale-95 dark:text-slate-300 dark:hover:bg-slate-800"
                 title="Quote"
               >
                 “ Quote
@@ -859,7 +859,7 @@ export function EditorPage() {
       </header>
 
       {/* Main editor surface */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 px-4 py-6 sm:px-6">
+      <main className="animate-fade-up mx-auto flex w-full max-w-5xl flex-1 flex-col gap-3 px-4 py-6 sm:px-6">
         {(memoryBufferFull || storageWarning) && (
           <div
             role="alert"

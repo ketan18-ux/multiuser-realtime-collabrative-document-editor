@@ -77,7 +77,7 @@ export function RegisterPage() {
   return (
     <div className="flex min-h-screen flex-col justify-center bg-[#EFEBE4] px-4 py-12 sm:px-6 dark:bg-slate-950">
       <div className="mx-auto w-full max-w-md">
-        <div className="mb-8 flex flex-col items-center text-center">
+        <div className="animate-fade-up mb-8 flex flex-col items-center text-center">
           <Link to="/" className="focus:outline-none">
             <Logo size="lg" />
           </Link>
@@ -89,7 +89,10 @@ export function RegisterPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_12px_28px_-8px_rgba(58,39,26,0.38),0_4px_10px_-2px_rgba(58,39,26,0.24)] sm:p-8 dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs">
+        <div
+          className="animate-pop-in rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_12px_28px_-8px_rgba(58,39,26,0.38),0_4px_10px_-2px_rgba(58,39,26,0.24)] sm:p-8 dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
+          style={{ animationDelay: '70ms' }}
+        >
           {formError && (
             <div
               role="alert"

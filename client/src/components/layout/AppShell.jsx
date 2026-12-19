@@ -40,7 +40,7 @@ export function AppShell({ children, actions = null }) {
 
   return (
     <div className="min-h-screen bg-[#EFEBE4] text-[#2F231B] dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-[#DDD5C8] bg-[#EFEBE4]/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <header className="animate-fade-down sticky top-0 z-30 border-b border-[#DDD5C8] bg-[#EFEBE4]/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-6">
             <Link to="/dashboard" className="focus:outline-none">
@@ -52,7 +52,7 @@ export function AppShell({ children, actions = null }) {
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) =>
-                    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                    `rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${
                       isActive
                         ? 'bg-[#DFD7CA] text-[#2F2118] font-semibold dark:bg-blue-950/60 dark:text-blue-300'
                         : 'text-[#655244] hover:bg-[#E5DEC9]/70 hover:text-[#2F2118] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -72,15 +72,15 @@ export function AppShell({ children, actions = null }) {
               onClick={toggleTheme}
               aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               title={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4CBBF] bg-[#FAF8F4] text-[#5C4637] shadow-[0_1px_2px_rgba(47,33,24,0.05)] transition-colors hover:bg-[#E4DDD2] hover:text-[#2F2118] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:shadow-none dark:hover:bg-slate-700 dark:hover:text-white"
+              className="group inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4CBBF] bg-[#FAF8F4] text-[#5C4637] shadow-[0_1px_2px_rgba(47,33,24,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:bg-[#E4DDD2] hover:text-[#2F2118] active:scale-90 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:shadow-none dark:hover:bg-slate-700 dark:hover:text-white"
             >
               {resolvedTheme === 'dark' ? (
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <svg className="h-4 w-4 transition-transform duration-300 group-hover:rotate-45" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <circle cx="12" cy="12" r="4" />
                   <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
                 </svg>
               ) : (
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <svg className="h-4 w-4 transition-transform duration-300 group-hover:-rotate-12" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
                 </svg>
               )}
@@ -88,9 +88,9 @@ export function AppShell({ children, actions = null }) {
             <div className="hidden items-center gap-3 sm:flex">
               <Link
                 to="/profile"
-                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[#3B281A] hover:bg-[#E2DBD0] dark:text-slate-200 dark:hover:bg-slate-800"
+                className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[#3B281A] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#E2DBD0] active:scale-95 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2F2118] text-xs font-semibold text-[#FFFBF5] dark:bg-blue-600 dark:text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2F2118] text-xs font-semibold text-[#FFFBF5] transition-transform duration-200 group-hover:scale-110 dark:bg-blue-600 dark:text-white">
                   {getInitials(user?.name)}
                 </span>
                 <span className="max-w-[140px] truncate font-medium">{user?.name}</span>
@@ -105,7 +105,7 @@ export function AppShell({ children, actions = null }) {
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-expanded={mobileMenuOpen}
               aria-label="Toggle navigation menu"
-              className="rounded-lg p-2 text-[#5A3F2B] hover:bg-[#E4D1B0] sm:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-lg p-2 text-[#5A3F2B] transition-all duration-150 hover:bg-[#E4D1B0] active:scale-90 sm:hidden dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                 {mobileMenuOpen ? (
@@ -119,7 +119,7 @@ export function AppShell({ children, actions = null }) {
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-[#DDD5C8] bg-[#EFEBE4] px-4 py-3 sm:hidden dark:border-slate-800 dark:bg-slate-900">
+          <div className="animate-fade-down border-t border-[#DDD5C8] bg-[#EFEBE4] px-4 py-3 sm:hidden dark:border-slate-800 dark:bg-slate-900">
             <nav className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => (
                 <NavLink

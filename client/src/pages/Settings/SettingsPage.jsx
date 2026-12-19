@@ -29,7 +29,7 @@ export function SettingsPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-2xl space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="animate-fade-up flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#2F1F14] dark:text-white">
               Settings
@@ -51,7 +51,10 @@ export function SettingsPage() {
         </div>
 
         {/* Theme preference */}
-        <section className="rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs">
+        <section
+          className="animate-fade-up rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] transition-shadow duration-300 hover:shadow-[0_1px_0_rgba(255,248,240,0.28)_inset,0_14px_30px_-8px_rgba(58,39,26,0.42),0_4px_10px_-2px_rgba(58,39,26,0.24)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
+          style={{ animationDelay: '60ms' }}
+        >
           <h2 className="text-base font-semibold text-[#FFF7EB] dark:text-white">Appearance</h2>
           <p className="mt-1 text-sm text-[#EADAC3] dark:text-slate-400">
             Choose how CollabDocs looks across the dashboard and editor.
@@ -69,7 +72,7 @@ export function SettingsPage() {
                   type="button"
                   onClick={() => setTheme(option.value)}
                   aria-pressed={active}
-                  className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
+                  className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] ${
                     active
                       ? 'border-[#FFFBF5] bg-[#F7F3EC] text-[#2F2118] font-semibold shadow-xs dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-300 dark:shadow-none'
                       : 'border-white/20 bg-white/10 text-[#FFFBF5] hover:bg-white/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -83,7 +86,10 @@ export function SettingsPage() {
         </section>
 
         {/* Editor preferences */}
-        <section className="rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs">
+        <section
+          className="animate-fade-up rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] transition-shadow duration-300 hover:shadow-[0_1px_0_rgba(255,248,240,0.28)_inset,0_14px_30px_-8px_rgba(58,39,26,0.42),0_4px_10px_-2px_rgba(58,39,26,0.24)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
+          style={{ animationDelay: '120ms' }}
+        >
           <h2 className="text-base font-semibold text-[#FFF7EB] dark:text-white">
             Editor preferences
           </h2>
@@ -181,7 +187,10 @@ export function SettingsPage() {
         </section>
 
         {/* Account settings */}
-        <section className="rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs">
+        <section
+          className="animate-fade-up rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] transition-shadow duration-300 hover:shadow-[0_1px_0_rgba(255,248,240,0.28)_inset,0_14px_30px_-8px_rgba(58,39,26,0.42),0_4px_10px_-2px_rgba(58,39,26,0.24)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
+          style={{ animationDelay: '180ms' }}
+        >
           <h2 className="text-base font-semibold text-[#FFF7EB] dark:text-white">Account</h2>
           <p className="mt-1 text-sm text-[#EADAC3] dark:text-slate-400">
             Signed in as <span className="font-medium text-[#FFF7EB] dark:text-slate-200">{user?.email}</span>
