@@ -223,7 +223,7 @@ export const CodeEditor = forwardRef(function CodeEditor(
     <div
       ref={containerRef}
       data-testid="codemirror-container"
-      className={`min-h-[420px] w-full rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 ${className}`}
+      className={`min-h-[420px] w-full rounded-xl border border-[#CFC7BB] bg-[#F7F4EF] shadow-[0_6px_18px_-8px_rgba(58,39,26,0.18)] dark:border-slate-800 dark:bg-slate-900 dark:shadow-none ${className}`}
     />
   );
 });

@@ -12,7 +12,7 @@ export const Input = forwardRef(function Input(
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+          className="block text-sm font-medium text-[#FFF7EB] dark:text-slate-200"
         >
           {label}
         </label>
@@ -23,10 +23,10 @@ export const Input = forwardRef(function Input(
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
-          className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:disabled:bg-slate-800 ${
+          className={`block w-full rounded-lg border bg-[#FAF3E6] px-3.5 py-2.5 text-sm text-[#2F1F14] placeholder:text-[#8A6D54] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-[#E7D8BE] disabled:text-[#6B503B] dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:disabled:bg-slate-800 ${
             error
-              ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-              : 'border-slate-300 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700 dark:focus:border-blue-400'
+              ? 'border-red-400 focus:border-red-400 focus:ring-red-400/25'
+              : 'border-[#C9B18B] focus:border-[#D9A760] focus:ring-[#D9A760]/30 dark:border-slate-700 dark:focus:border-blue-400 dark:focus:ring-blue-500/20'
           } ${rightElement ? 'pr-11' : ''} ${className}`}
           {...props}
         />
@@ -35,12 +35,12 @@ export const Input = forwardRef(function Input(
         )}
       </div>
       {error && (
-        <p id={`${inputId}-error`} className="text-xs font-medium text-red-600 dark:text-red-400">
+        <p id={`${inputId}-error`} className="text-xs font-medium text-[#FFC2BC] dark:text-red-400">
           {error}
         </p>
       )}
       {!error && hint && (
-        <p id={`${inputId}-hint`} className="text-xs text-slate-500 dark:text-slate-400">
+        <p id={`${inputId}-hint`} className="text-xs text-[#EADAC3] dark:text-slate-400">
           {hint}
         </p>
       )}

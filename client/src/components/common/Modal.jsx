@@ -23,17 +23,17 @@ export function Modal({ open, onClose, title, children, maxWidth = 'max-w-md' })
       }}
     >
       <div
-        className={`w-full ${maxWidth} rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900`}
+        className={`w-full ${maxWidth} rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_20px_40px_-10px_rgba(40,26,18,0.48),0_6px_14px_-4px_rgba(40,26,18,0.3)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xl`}
       >
         <div className="flex items-center justify-between gap-4">
-          <h2 id="modal-title" className="text-lg font-semibold text-slate-900 dark:text-white">
+          <h2 id="modal-title" className="text-lg font-semibold text-[#FFF7EB] dark:text-white">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-lg p-1 text-[#EADAC3] hover:bg-[#5B3D28] hover:text-[#FFF7EB] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
             ✕
           </button>

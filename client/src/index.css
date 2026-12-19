@@ -13,6 +13,13 @@
 
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    background-color: #efebe4;
+    color: #2f231b;
+  }
+
+  .dark body {
+    background-color: #020617;
+    color: #f1f5f9;
   }
 }
 

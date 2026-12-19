@@ -26,8 +26,8 @@ export function LandingPage() {
   const { isAuthenticated } = useAuth();
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+    <div className="flex min-h-screen flex-col bg-[#EFEBE4] text-[#2F231B] dark:bg-slate-950 dark:text-slate-100">
+      <header className="border-b border-[#D8D0C5] bg-[#E7E1D7]/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link to="/" className="focus:outline-none">
             <Logo />
@@ -54,13 +54,13 @@ export function LandingPage() {
       <main className="flex-1">
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
           <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/60 dark:text-blue-300">
+            <span className="inline-flex items-center rounded-full border border-[#C9B18B] bg-[#EFE2C8] px-3 py-1 text-xs font-semibold text-[#6E4B32] dark:border-blue-900/60 dark:bg-blue-950/60 dark:text-blue-300">
               Phase 1 · Collaborative Document Workspace
             </span>
-            <h1 className="mt-6 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl dark:text-white">
+            <h1 className="mt-6 text-4xl font-bold tracking-tight text-[#2F1F14] sm:text-5xl dark:text-white">
               Collaborative document editing built for speed and reliability
             </h1>
-            <p className="mt-5 text-lg leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="mt-5 text-lg leading-relaxed text-[#6B503B] dark:text-slate-300">
               {APP_TAGLINE}. Create, organize, and edit team documents in a distraction-free
               editor backed by SQLite, PostgreSQL, and browser-side IndexedDB caching.
             </p>
@@ -87,17 +87,17 @@ export function LandingPage() {
 
         <section
           aria-labelledby="features-heading"
-          className="border-t border-slate-200 bg-white py-16 dark:border-slate-800 dark:bg-slate-900/50"
+          className="border-t border-[#D8D0C5] bg-[#E7E1D7] py-16 dark:border-slate-800 dark:bg-slate-900/50"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="max-w-2xl">
               <h2
                 id="features-heading"
-                className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white"
+                className="text-2xl font-bold tracking-tight text-[#2F1F14] sm:text-3xl dark:text-white"
               >
                 Designed for modern collaborative teams
               </h2>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              <p className="mt-2 text-sm text-[#6B503B] dark:text-slate-400">
                 Everything needed to draft, store, and prepare documents for real-time multi-user
                 synchronization.
               </p>
@@ -107,12 +107,12 @@ export function LandingPage() {
               {FEATURES.map((feature) => (
                 <div
                   key={feature.title}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-6 dark:border-slate-800 dark:bg-slate-900"
+                  className="rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs"
                 >
-                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  <h3 className="text-base font-semibold text-[#FFF7EB] dark:text-white">
                     {feature.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="mt-2 text-sm leading-relaxed text-[#EADAC3] dark:text-slate-300">
                     {feature.description}
                   </p>
                 </div>
@@ -122,8 +122,8 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-8 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-slate-500 sm:flex-row sm:px-6 dark:text-slate-400">
+      <footer className="border-t border-[#D8D0C5] bg-[#E7E1D7] py-8 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-[#6B503B] sm:flex-row sm:px-6 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <Logo size="sm" />
             <span>· Collaborative Multi-User Document Editor</span>

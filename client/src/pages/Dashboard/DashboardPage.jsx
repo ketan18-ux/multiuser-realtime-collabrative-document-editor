@@ -101,10 +101,10 @@ export function DashboardPage() {
       <div className="space-y-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-2xl font-bold tracking-tight text-[#2F1F14] dark:text-white">
               Welcome back, {user?.name}
             </h1>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            <p className="mt-1 text-sm text-[#6B503B] dark:text-slate-400">
               Manage your collaborative documents or create a new one.
             </p>
           </div>
@@ -124,11 +124,11 @@ export function DashboardPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search documents by title or content…"
-              className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="w-full rounded-lg border border-[#CFC7BB] bg-[#F7F4EF] py-2.5 pr-4 pl-10 text-sm text-[#2F231B] placeholder:text-[#8A7768] shadow-[inset_0_1px_2px_rgba(47,35,27,0.06)] focus:border-[#896A55] focus:outline-none focus:ring-2 focus:ring-[#896A55]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:shadow-none dark:focus:border-blue-500 dark:focus:ring-blue-500/20"
             />
             <svg
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8A6D54] dark:text-slate-400"
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
@@ -142,7 +142,7 @@ export function DashboardPage() {
             </svg>
           </div>
           {!loading && (
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-medium text-[#6B503B] dark:text-slate-400">
               {documents.length} {documents.length === 1 ? 'document' : 'documents'}
               {usingCache ? ' (cached)' : ''}
             </p>
@@ -162,16 +162,16 @@ export function DashboardPage() {
         )}
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white py-20 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] py-20 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-none">
             <Spinner size="lg" label="Loading documents" />
-            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Loading your documents…</p>
+            <p className="mt-3 text-sm text-[#F2E7DB] dark:text-slate-400">Loading your documents…</p>
           </div>
         ) : documents.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-slate-700 dark:bg-slate-900">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#A1816B] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] px-6 py-16 text-center shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_10px_24px_-8px_rgba(58,39,26,0.36),0_3px_8px_-2px_rgba(58,39,26,0.22)] dark:border-slate-700 dark:bg-none dark:bg-slate-900 dark:shadow-none">
+            <h2 className="text-lg font-semibold text-[#FFF7EB] dark:text-white">
               {isSearching ? 'No matching documents' : 'No documents yet'}
             </h2>
-            <p className="mt-1.5 max-w-sm text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-1.5 max-w-sm text-sm text-[#EADAC3] dark:text-slate-400">
               {isSearching
                 ? `No documents matched “${debouncedSearch}”. Try a different search term.`
                 : 'Create your first document to start writing and saving automatically.'}
@@ -194,7 +194,7 @@ export function DashboardPage() {
               <section aria-labelledby="recent-docs-heading">
                 <h2
                   id="recent-docs-heading"
-                  className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                  className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#6B503B] dark:text-slate-400"
                 >
                   Recent documents
                 </h2>
@@ -214,7 +214,7 @@ export function DashboardPage() {
             <section aria-labelledby="all-docs-heading">
               <h2
                 id="all-docs-heading"
-                className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#6B503B] dark:text-slate-400"
               >
                 {isSearching ? 'Search results' : 'All documents'}
               </h2>

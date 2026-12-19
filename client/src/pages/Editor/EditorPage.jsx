@@ -512,21 +512,21 @@ export function EditorPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 dark:bg-slate-950">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#EFEBE4] dark:bg-slate-950">
         <Spinner size="lg" label="Loading document" />
-        <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Opening document…</p>
+        <p className="mt-3 text-sm text-[#6B503B] dark:text-slate-400">Opening document…</p>
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center dark:bg-slate-950">
-        <div className="max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#EFEBE4] px-4 text-center dark:bg-slate-950">
+        <div className="max-w-md rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-8 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_12px_28px_-8px_rgba(58,39,26,0.38),0_4px_10px_-2px_rgba(58,39,26,0.24)] dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs">
+          <h1 className="text-lg font-semibold text-[#FFF7EB] dark:text-white">
             Unable to open document
           </h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{loadError}</p>
+          <p className="mt-2 text-sm text-[#EADAC3] dark:text-slate-400">{loadError}</p>
           <div className="mt-6 flex justify-center gap-3">
             <Button variant="secondary" onClick={() => navigate('/dashboard')}>
               Back to Dashboard
@@ -538,14 +538,14 @@ export function EditorPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen flex-col bg-[#EFEBE4] text-[#2F231B] dark:bg-slate-950 dark:text-slate-100">
       {/* Top editor bar */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <header className="sticky top-0 z-20 border-b border-[#D8D0C5] bg-[#E7E1D7]/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Link
               to="/dashboard"
-              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-lg border border-[#C9B18B] bg-[#FAF3E6] px-2.5 py-1.5 text-xs font-medium text-[#5A3F2B] hover:bg-[#E4D1B0] dark:border-slate-700 dark:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800"
             >
               ← Dashboard
             </Link>
@@ -560,7 +560,7 @@ export function EditorPage() {
                 }}
                 disabled={!canEdit}
                 maxLength={DOCUMENT_TITLE_MAX_LENGTH}
-                className="w-full truncate rounded-md border border-transparent bg-transparent px-2 py-1 text-base font-semibold text-slate-900 hover:border-slate-200 focus:border-blue-500 focus:bg-white focus:outline-none dark:text-white dark:hover:border-slate-700 dark:focus:bg-slate-950"
+                className="w-full truncate rounded-md border border-transparent bg-transparent px-2 py-1 text-base font-semibold text-[#2F1F14] hover:border-[#C9B18B] focus:border-[#8B5A2B] focus:bg-[#FAF3E6] focus:outline-none dark:text-white dark:hover:border-slate-700 dark:focus:border-blue-500 dark:focus:bg-slate-950"
               />
               {titleError && (
                 <p className="px-2 text-xs font-medium text-red-600 dark:text-red-400">
@@ -610,7 +610,7 @@ export function EditorPage() {
         </div>
 
         {/* Top Telemetry & Document Parameters Bar (E1, E2, E4 & Document Stats) */}
-        <div className="border-t border-slate-200/80 bg-gradient-to-r from-slate-50 via-white to-slate-50 py-2 text-xs text-slate-600 shadow-2xs dark:border-slate-800 dark:from-slate-900 dark:via-slate-900/95 dark:to-slate-900 dark:text-slate-300">
+        <div className="border-t border-[#D8D0C5] bg-[#ECE6DC] py-2 text-xs text-[#5C4637] shadow-2xs dark:border-slate-800 dark:bg-none dark:from-slate-900 dark:via-slate-900/95 dark:to-slate-900 dark:bg-slate-900 dark:text-slate-300">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
             <div className="flex flex-wrap items-center gap-1.5">
               <span
@@ -794,7 +794,7 @@ export function EditorPage() {
 
         {/* Formatting toolbar */}
         {canEdit && (
-          <div className="border-t border-slate-100 bg-slate-50/70 dark:border-slate-800/80 dark:bg-slate-900/60">
+          <div className="border-t border-[#D8D0C5] bg-[#E4DDD2]/80 dark:border-slate-800/80 dark:bg-slate-900/60">
             <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-1.5 sm:px-6">
               <button
                 type="button"

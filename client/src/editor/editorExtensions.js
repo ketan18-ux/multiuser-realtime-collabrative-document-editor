@@ -60,30 +60,30 @@ export function createThemeExtension({ dark = false, fontSize = 15 } = {}) {
       '&': {
         fontSize: `${fontSize}px`,
         backgroundColor: 'transparent',
-        color: dark ? '#e2e8f0' : '#0f172a',
+        color: dark ? '#e2e8f0' : '#2f1f14',
       },
       '.cm-content': {
         padding: '20px 24px',
-        caretColor: dark ? '#60a5fa' : '#2563eb',
+        caretColor: dark ? '#60a5fa' : '#8b5a2b',
         fontFamily:
           'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       },
       '.cm-gutters': {
-        backgroundColor: dark ? '#0f172a' : '#f8fafc',
-        color: dark ? '#64748b' : '#94a3b8',
-        borderRight: dark ? '1px solid #1e293b' : '1px solid #e2e8f0',
+        backgroundColor: dark ? '#0f172a' : '#e9e3d9',
+        color: dark ? '#64748b' : '#7b6859',
+        borderRight: dark ? '1px solid #1e293b' : '1px solid #d5cdc0',
       },
       '.cm-activeLine': {
-        backgroundColor: dark ? 'rgba(30, 41, 59, 0.45)' : 'rgba(241, 245, 249, 0.7)',
+        backgroundColor: dark ? 'rgba(30, 41, 59, 0.45)' : 'rgba(216, 208, 197, 0.4)',
       },
       '.cm-activeLineGutter': {
-        backgroundColor: dark ? 'rgba(30, 41, 59, 0.65)' : 'rgba(226, 232, 240, 0.6)',
+        backgroundColor: dark ? 'rgba(30, 41, 59, 0.65)' : 'rgba(207, 199, 187, 0.6)',
       },
       '.cm-selectionBackground, ::selection': {
-        backgroundColor: dark ? 'rgba(59, 130, 246, 0.32) !important' : 'rgba(59, 130, 246, 0.2) !important',
+        backgroundColor: dark ? 'rgba(59, 130, 246, 0.32) !important' : 'rgba(137, 106, 85, 0.24) !important',
       },
       '.cm-cursor': {
-        borderLeftColor: dark ? '#60a5fa' : '#2563eb',
+        borderLeftColor: dark ? '#60a5fa' : '#896a55',
         borderLeftWidth: '2px',
       },
     },

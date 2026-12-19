@@ -75,25 +75,25 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-12 sm:px-6 dark:bg-slate-950">
+    <div className="flex min-h-screen flex-col justify-center bg-[#EFEBE4] px-4 py-12 sm:px-6 dark:bg-slate-950">
       <div className="mx-auto w-full max-w-md">
         <div className="mb-8 flex flex-col items-center text-center">
           <Link to="/" className="focus:outline-none">
             <Logo size="lg" />
           </Link>
-          <h1 className="mt-5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="mt-5 text-2xl font-bold tracking-tight text-[#2F1F14] dark:text-white">
             Create your account
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-1.5 text-sm text-[#6B503B] dark:text-slate-400">
             Start creating and organizing team documents.
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-2xl border border-[#755844] bg-gradient-to-b from-[#94755F] via-[#896A55] to-[#7F604C] p-6 text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.24)_inset,0_12px_28px_-8px_rgba(58,39,26,0.38),0_4px_10px_-2px_rgba(58,39,26,0.24)] sm:p-8 dark:border-slate-800 dark:bg-none dark:bg-slate-900 dark:text-slate-100 dark:shadow-xs">
           {formError && (
             <div
               role="alert"
-              className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300"
+              className="mb-5 rounded-lg border border-red-400/50 bg-red-950/50 px-4 py-3 text-sm text-red-100 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-300"
             >
               {formError}
             </div>
@@ -147,12 +147,12 @@ export function RegisterPage() {
                           className={`h-1.5 rounded-full transition-colors ${
                             strength > step
                               ? STRENGTH_COLORS[strength]
-                              : 'bg-slate-200 dark:bg-slate-700'
+                              : 'bg-[#5B3D28] dark:bg-slate-700'
                           }`}
                         />
                       ))}
                     </div>
-                    <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                    <span className="text-xs font-medium text-[#EADAC3] dark:text-slate-400">
                       {STRENGTH_LABELS[strength]}
                     </span>
                   </div>
@@ -164,8 +164,8 @@ export function RegisterPage() {
                           key={rule.id}
                           className={
                             ok
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-slate-500 dark:text-slate-400'
+                              ? 'text-emerald-300 dark:text-emerald-400'
+                              : 'text-[#EADAC3] dark:text-slate-400'
                           }
                         >
                           {ok ? '✓' : '○'} {rule.label}
@@ -194,11 +194,11 @@ export function RegisterPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-6 text-center text-sm text-[#EADAC3] dark:text-slate-400">
             Already have an account?{' '}
             <Link
               to="/login"
-              className="font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+              className="font-semibold text-[#FFE0A6] hover:text-[#FFF7EB] dark:text-blue-400 dark:hover:text-blue-300"
             >
               Sign in
             </Link>
