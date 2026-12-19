@@ -2,7 +2,7 @@
   "name": "collaborative-editor",
   "version": "0.1.0",
   "private": true,
-  "description": "Collaborative Multi-User Real-Time Document Editor - Phase 1 (frontend + authentication + documents)",
+  "description": "Collaborative Multi-User Real-Time Document Editor with offline-first adaptive sync",
   "type": "module",
   "engines": {
     "node": ">=22"

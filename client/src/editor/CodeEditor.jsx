@@ -9,13 +9,7 @@ import {
   REMOTE_EDIT_ANNOTATION,
 } from './editorExtensions.js';
 
-/**
- * CodeMirror 6 React wrapper.
- *
- * Decoupled from persistence and API calls: emits `(nextContent, cmUpdate)` via
- * `onChange` so Phase 1 autosave and future E3/E4 engines can observe edits
- * through a single clean interface.
- */
+// CodeMirror 6 wrapper decoupled from persistence and sync engines.
 export const CodeEditor = forwardRef(function CodeEditor(
   {
     value = '',

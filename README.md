@@ -1,6 +1,6 @@
-# CollabDocs — Collaborative Multi-User Document Editor (Phase 1)
+# CollabDocs — Collaborative Multi-User Document Editor
 
-A full-stack collaborative document workspace built with React, Vite, Tailwind CSS, CodeMirror 6, IndexedDB (`idb`), Node.js, Express, JWT + HTTP-only cookies, SQLite (`better-sqlite3`), and PostgreSQL (`pg`).
+A full-stack collaborative document workspace with real-time CRDT sync, offline-first persistence, and adaptive network handling, built with React, Vite, Tailwind CSS, CodeMirror 6, IndexedDB (`idb`), Node.js, Express, WebSockets, JWT + HTTP-only cookies, SQLite (`better-sqlite3`), and PostgreSQL (`pg`).
 
 ## Prerequisites
 
