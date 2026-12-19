@@ -30,15 +30,15 @@ export function DocumentCard({ document, onRename, onDelete }) {
         </Link>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-[#A1816B]/60 pt-3 text-xs text-[#EFE3D5] dark:border-slate-800 dark:text-slate-400">
+      <div className="mt-4 flex items-center justify-between border-t border-white/15 pt-3.5 text-xs text-[#F0E4D7] dark:border-slate-800 dark:text-slate-400">
         <span title={formatFullDateTime(document.updatedAt)}>
           Edited {formatRelativeTime(document.updatedAt)}
         </span>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <Link
             to={`/documents/${document.id}`}
-            className="rounded-md px-2 py-1 font-medium text-[#FFE4B5] transition-colors hover:bg-[#6F5340]/80 dark:text-blue-400 dark:hover:bg-blue-950/60"
+            className="rounded-lg bg-[#F7F3EC] px-2.5 py-1 font-semibold text-[#2F2118] shadow-[0_1px_2px_rgba(47,33,24,0.2)] transition-colors hover:bg-white dark:bg-transparent dark:px-2 dark:font-medium dark:text-blue-400 dark:shadow-none dark:hover:bg-blue-950/60"
           >
             Open
           </Link>
@@ -46,7 +46,7 @@ export function DocumentCard({ document, onRename, onDelete }) {
             <button
               type="button"
               onClick={() => onRename(document)}
-              className="rounded-md px-2 py-1 font-medium text-[#F7EFE6] transition-colors hover:bg-[#6F5340]/80 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-lg bg-white/10 px-2.5 py-1 font-medium text-[#FFFBF5] transition-colors hover:bg-white/20 dark:bg-transparent dark:px-2 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               Rename
             </button>
@@ -55,7 +55,7 @@ export function DocumentCard({ document, onRename, onDelete }) {
             <button
               type="button"
               onClick={() => onDelete(document)}
-              className="rounded-md px-2 py-1 font-medium text-[#FFD1CC] transition-colors hover:bg-[#6F5340]/80 dark:text-red-400 dark:hover:bg-red-950/50"
+              className="rounded-lg px-2 py-1 font-medium text-[#FDE4E1]/90 transition-colors hover:bg-[#5A1F1A]/75 hover:text-white dark:text-red-400 dark:hover:bg-red-950/50"
             >
               Delete
             </button>

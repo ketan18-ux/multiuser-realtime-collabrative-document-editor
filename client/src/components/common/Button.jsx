@@ -1,16 +1,16 @@
 const VARIANT_CLASSES = {
   primary:
-    'bg-[#896A55] text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.2)_inset,0_2px_6px_-1px_rgba(58,39,26,0.3)] hover:bg-[#775B48] focus-visible:ring-[#896A55] disabled:bg-[#B09A8A] dark:bg-blue-500 dark:text-white dark:shadow-none dark:hover:bg-blue-600 dark:focus-visible:ring-blue-500 dark:disabled:bg-blue-400',
+    'bg-[#2F2118] text-[#FFFBF5] shadow-[0_1px_0_rgba(255,255,255,0.12)_inset,0_2px_6px_-1px_rgba(47,33,24,0.35)] hover:bg-[#1F150F] active:translate-y-[0.5px] focus-visible:ring-[#2F2118] disabled:bg-[#7A6B61] dark:bg-blue-500 dark:text-white dark:shadow-none dark:hover:bg-blue-600 dark:active:translate-y-0 dark:focus-visible:ring-blue-500 dark:disabled:bg-blue-400',
   secondary:
-    'border border-[#CFC7BB] bg-[#F7F4EF] text-[#3D2E23] shadow-2xs hover:bg-[#E7E1D7] focus-visible:ring-[#896A55] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:shadow-none dark:hover:bg-slate-700 dark:focus-visible:ring-slate-400',
+    'border border-[#CFC7BB] bg-[#FAF8F4] text-[#2F2118] shadow-[0_1px_2px_rgba(47,33,24,0.06)] hover:bg-[#EAE3D7] hover:border-[#BEB4A6] focus-visible:ring-[#896A55] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:shadow-none dark:hover:bg-slate-700 dark:hover:border-slate-600 dark:focus-visible:ring-slate-400',
   danger:
-    'bg-red-700 text-white hover:bg-red-800 focus-visible:ring-red-500 disabled:bg-red-400 dark:bg-red-600 dark:hover:bg-red-700',
+    'bg-[#9E362B] text-[#FFFBF5] shadow-[0_1px_0_rgba(255,255,255,0.12)_inset,0_2px_5px_-1px_rgba(158,54,43,0.3)] hover:bg-[#822B22] focus-visible:ring-[#9E362B] disabled:bg-[#C67B73] dark:bg-red-600 dark:text-white dark:shadow-none dark:hover:bg-red-700 dark:focus-visible:ring-red-500 dark:disabled:bg-red-400',
   ghost:
-    'text-[#5C4637] hover:bg-[#DED7CB] hover:text-[#2F231B] focus-visible:ring-[#896A55] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white dark:focus-visible:ring-slate-400',
+    'text-[#5C4637] hover:bg-[#E2DBD0] hover:text-[#2F2118] focus-visible:ring-[#896A55] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white dark:focus-visible:ring-slate-400',
 };
 
 const SIZE_CLASSES = {
-  sm: 'h-8 px-3 text-xs',
+  sm: 'h-9 px-3.5 text-xs',
   md: 'h-10 px-4 text-sm',
   lg: 'h-11 px-5 text-base',
 };

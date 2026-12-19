@@ -71,8 +71,8 @@ export function SettingsPage() {
                   aria-pressed={active}
                   className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
                     active
-                      ? 'border-[#FFE0A6] bg-[#FAF3E6] text-[#3B281A] dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-300'
-                      : 'border-[#8C6447] bg-[#5B3D28] text-[#F5EBD6] hover:bg-[#4F3522] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                      ? 'border-[#FFFBF5] bg-[#F7F3EC] text-[#2F2118] font-semibold shadow-xs dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-300 dark:shadow-none'
+                      : 'border-white/20 bg-white/10 text-[#FFFBF5] hover:bg-white/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
                   }`}
                 >
                   {option.label}

@@ -40,7 +40,7 @@ export function AppShell({ children, actions = null }) {
 
   return (
     <div className="min-h-screen bg-[#EFEBE4] text-[#2F231B] dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-[#D8D0C5] bg-[#E7E1D7]/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <header className="sticky top-0 z-30 border-b border-[#DDD5C8] bg-[#EFEBE4]/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-6">
             <Link to="/dashboard" className="focus:outline-none">
@@ -54,8 +54,8 @@ export function AppShell({ children, actions = null }) {
                   className={({ isActive }) =>
                     `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-[#896A55] text-[#FFFBF5] shadow-[0_1px_0_rgba(255,248,240,0.2)_inset,0_2px_6px_-2px_rgba(58,39,26,0.3)] dark:bg-blue-950/60 dark:text-blue-300 dark:shadow-none'
-                        : 'text-[#5C4637] hover:bg-[#DED7CB] hover:text-[#2F231B] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+                        ? 'bg-[#DFD7CA] text-[#2F2118] font-semibold dark:bg-blue-950/60 dark:text-blue-300'
+                        : 'text-[#655244] hover:bg-[#E5DEC9]/70 hover:text-[#2F2118] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
                     }`
                   }
                 >
@@ -72,7 +72,7 @@ export function AppShell({ children, actions = null }) {
               onClick={toggleTheme}
               aria-label={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               title={resolvedTheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="rounded-lg border border-[#CFC7BB] bg-[#F7F4EF] p-2 text-[#5C4637] transition-colors hover:bg-[#DED7CB] hover:text-[#2F231B] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D4CBBF] bg-[#FAF8F4] text-[#5C4637] shadow-[0_1px_2px_rgba(47,33,24,0.05)] transition-colors hover:bg-[#E4DDD2] hover:text-[#2F2118] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:shadow-none dark:hover:bg-slate-700 dark:hover:text-white"
             >
               {resolvedTheme === 'dark' ? (
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -88,9 +88,9 @@ export function AppShell({ children, actions = null }) {
             <div className="hidden items-center gap-3 sm:flex">
               <Link
                 to="/profile"
-                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[#3B281A] hover:bg-[#E4D1B0] dark:text-slate-200 dark:hover:bg-slate-800"
+                className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[#3B281A] hover:bg-[#E2DBD0] dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#896A55] text-xs font-semibold text-[#FFFBF5] shadow-xs dark:bg-blue-600 dark:text-white">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2F2118] text-xs font-semibold text-[#FFFBF5] dark:bg-blue-600 dark:text-white">
                   {getInitials(user?.name)}
                 </span>
                 <span className="max-w-[140px] truncate font-medium">{user?.name}</span>
@@ -119,7 +119,7 @@ export function AppShell({ children, actions = null }) {
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-[#D8D0C5] bg-[#E7E1D7] px-4 py-3 sm:hidden dark:border-slate-800 dark:bg-slate-900">
+          <div className="border-t border-[#DDD5C8] bg-[#EFEBE4] px-4 py-3 sm:hidden dark:border-slate-800 dark:bg-slate-900">
             <nav className="flex flex-col gap-1">
               {NAV_ITEMS.map((item) => (
                 <NavLink
@@ -129,8 +129,8 @@ export function AppShell({ children, actions = null }) {
                   className={({ isActive }) =>
                     `rounded-lg px-3 py-2 text-sm font-medium ${
                       isActive
-                        ? 'bg-[#896A55] text-[#FFFBF5] dark:bg-blue-950/60 dark:text-blue-300'
-                        : 'text-[#3D2E23] hover:bg-[#DED7CB] dark:text-slate-200 dark:hover:bg-slate-800'
+                        ? 'bg-[#DFD7CA] text-[#2F2118] font-semibold dark:bg-blue-950/60 dark:text-blue-300'
+                        : 'text-[#3D2E23] hover:bg-[#E5DEC9]/70 dark:text-slate-200 dark:hover:bg-slate-800'
                     }`
                   }
                 >
@@ -138,7 +138,7 @@ export function AppShell({ children, actions = null }) {
                 </NavLink>
               ))}
             </nav>
-            <div className="mt-3 flex items-center justify-between border-t border-[#D8D0C5] pt-3 dark:border-slate-800">
+            <div className="mt-3 flex items-center justify-between border-t border-[#DDD5C8] pt-3 dark:border-slate-800">
               <span className="truncate text-sm font-medium text-[#3D2E23] dark:text-slate-200">
                 {user?.name}
               </span>

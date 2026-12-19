@@ -540,12 +540,12 @@ export function EditorPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#EFEBE4] text-[#2F231B] dark:bg-slate-950 dark:text-slate-100">
       {/* Top editor bar */}
-      <header className="sticky top-0 z-20 border-b border-[#D8D0C5] bg-[#E7E1D7]/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+      <header className="sticky top-0 z-20 border-b border-[#DDD5C8] bg-[#EFEBE4]/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Link
               to="/dashboard"
-              className="rounded-lg border border-[#C9B18B] bg-[#FAF3E6] px-2.5 py-1.5 text-xs font-medium text-[#5A3F2B] hover:bg-[#E4D1B0] dark:border-slate-700 dark:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-lg border border-[#D4CBBF] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-medium text-[#2F2118] hover:bg-[#E4DDD2] dark:border-slate-700 dark:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800"
             >
               ← Dashboard
             </Link>

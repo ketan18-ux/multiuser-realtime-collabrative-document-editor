@@ -124,7 +124,7 @@ export function DashboardPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search documents by title or content…"
-              className="w-full rounded-lg border border-[#CFC7BB] bg-[#F7F4EF] py-2.5 pr-4 pl-10 text-sm text-[#2F231B] placeholder:text-[#8A7768] shadow-[inset_0_1px_2px_rgba(47,35,27,0.06)] focus:border-[#896A55] focus:outline-none focus:ring-2 focus:ring-[#896A55]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:shadow-none dark:focus:border-blue-500 dark:focus:ring-blue-500/20"
+              className="w-full rounded-lg border border-[#D4CBBF] bg-[#FAF8F4] py-2.5 pr-4 pl-10 text-sm text-[#2F231B] placeholder:text-[#8A7768] shadow-[0_1px_2px_rgba(47,33,24,0.05)] focus:border-[#2F2118] focus:outline-none focus:ring-2 focus:ring-[#2F2118]/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:shadow-none dark:focus:border-blue-500 dark:focus:ring-blue-500/20"
             />
             <svg
               aria-hidden="true"
