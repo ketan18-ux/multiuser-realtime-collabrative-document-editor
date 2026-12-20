@@ -95,6 +95,182 @@
   }
 }
 
+@keyframes eyeBlinkOpen {
+  0% {
+    transform: scale(1, 1);
+  }
+  30% {
+    transform: scale(1.08, 0.12);
+  }
+  65% {
+    transform: scale(0.96, 1.16);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes eyeBlinkClose {
+  0% {
+    transform: scale(1, 1);
+  }
+  35% {
+    transform: scale(1.06, 0.1);
+  }
+  75% {
+    transform: scale(0.96, 0.94);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes eyePupilPop {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes eyeSlashRetract {
+  0% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+}
+
+@keyframes eyeSlashDraw {
+  0% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes eyePulseRing {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+@keyframes passwordRevealGlow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+  35% {
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+  }
+}
+
+@keyframes passwordRevealGlowLight {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 167, 96, 0);
+  }
+  35% {
+    box-shadow: 0 0 0 3px rgba(217, 167, 96, 0.4);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(217, 167, 96, 0);
+  }
+}
+
+.login-card-popup {
+  position: relative;
+  transform: translateY(0) scale(1);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease;
+  will-change: transform, box-shadow;
+}
+
+.login-card-popup:hover {
+  transform: translateY(-8px) scale(1.025);
+}
+
+.login-card-spotlight {
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 232, 194, 0.16),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.dark .login-card-spotlight {
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(59, 130, 246, 0.18),
+    transparent 65%
+  );
+}
+
+.login-card-popup:hover .login-card-spotlight {
+  opacity: 1;
+}
+
+.animate-eye-open {
+  transform-origin: center;
+  animation: eyeBlinkOpen 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-eye-close {
+  transform-origin: center;
+  animation: eyeBlinkClose 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-eye-pupil {
+  transform-origin: 12px 12px;
+  animation: eyePupilPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-eye-slash-retract {
+  animation: eyeSlashRetract 0.28s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animate-eye-slash-draw {
+  animation: eyeSlashDraw 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-eye-pulse {
+  animation: eyePulseRing 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-password-reveal {
+  animation: passwordRevealGlowLight 0.52s ease-out;
+}
+
+.dark .animate-password-reveal {
+  animation: passwordRevealGlow 0.52s ease-out;
+}
+
 .animate-fade-up {
   animation: fadeSlideUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -125,8 +301,27 @@
   .animate-pop-in,
   .animate-toast-in,
   .animate-fade-in,
-  .animate-float {
+  .animate-float,
+  .animate-eye-open,
+  .animate-eye-close,
+  .animate-eye-pupil,
+  .animate-eye-slash-retract,
+  .animate-eye-slash-draw,
+  .animate-eye-pulse,
+  .animate-password-reveal {
     animation: none !important;
+  }
+
+  .login-card-popup,
+  .login-card-popup:hover {
+    transform: none !important;
+    transition:
+      box-shadow 0.2s ease,
+      border-color 0.2s ease !important;
+  }
+
+  .login-card-spotlight {
+    display: none;
   }
 }
 

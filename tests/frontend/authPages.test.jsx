@@ -131,7 +131,9 @@ describe('Landing, Register, Login & ProtectedRoute', () => {
     const passwordInput = await screen.findByLabelText(/^password$/i);
     expect(passwordInput).toHaveAttribute('type', 'password');
     await user.click(screen.getByRole('button', { name: /show password/i }));
-    expect(passwordInput).toHaveAttribute('type', 'text');
+    await waitFor(() => {
+      expect(passwordInput).toHaveAttribute('type', 'text');
+    });
 
     await user.type(screen.getByLabelText(/email address/i), 'grace@team.io');
     await user.type(passwordInput, 'WrongPass1');
