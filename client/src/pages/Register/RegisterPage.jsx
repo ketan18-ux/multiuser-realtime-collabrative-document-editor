@@ -6,6 +6,7 @@ import {
   validateRegistration,
 } from '@collab-editor/shared/validation';
 import { Logo } from '../../components/common/Logo.jsx';
+import { ThemeToggle } from '../../components/common/ThemeToggle.jsx';
 import { Input } from '../../components/common/Input.jsx';
 import { Button } from '../../components/common/Button.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -75,7 +76,10 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-[#EFEBE4] px-4 py-12 sm:px-6 dark:bg-slate-950">
+    <div className="relative flex min-h-screen flex-col justify-center bg-[#EFEBE4] px-4 py-12 sm:px-6 dark:bg-slate-950">
+      <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+        <ThemeToggle />
+      </div>
       <div className="mx-auto w-full max-w-md">
         <div className="animate-fade-up mb-8 flex flex-col items-center text-center">
           <Link to="/" className="focus:outline-none">

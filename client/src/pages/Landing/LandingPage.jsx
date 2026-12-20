@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { APP_NAME, APP_TAGLINE } from '@collab-editor/shared/constants';
 import { Logo } from '../../components/common/Logo.jsx';
 import { Button } from '../../components/common/Button.jsx';
+import { ThemeToggle } from '../../components/common/ThemeToggle.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 
 const FEATURES = [
@@ -33,6 +34,7 @@ export function LandingPage() {
             <Logo />
           </Link>
           <nav aria-label="Landing navigation" className="flex items-center gap-3">
+            <ThemeToggle />
             {isAuthenticated ? (
               <Link to="/dashboard">
                 <Button>Go to Dashboard</Button>
